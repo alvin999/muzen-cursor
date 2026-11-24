@@ -4,6 +4,10 @@ let activeScrollRafId: number | null = null;
 let currentTargetTop: number | null = null;
 let lastScrollInvokeTime: number = 0;
 
+let activeHorizontalScrollRafId: number | null = null;
+let currentTargetLeft: number | null = null;
+let lastHorizontalScrollInvokeTime: number = 0;
+
 /**
  * 取消進行中之平滑滾動動畫
  */
@@ -16,10 +20,21 @@ export function cancelActiveScroll(): void {
 }
 
 /**
- * 檢查當前是否正處於平滑捲動動畫中
+ * 取消進行中之水平平滑滾動動畫
+ */
+export function cancelActiveHorizontalScroll(): void {
+  if (activeHorizontalScrollRafId !== null) {
+    cancelAnimationFrame(activeHorizontalScrollRafId);
+    activeHorizontalScrollRafId = null;
+    currentTargetLeft = null;
+  }
+}
+
+/**
+ * 檢查當前是否正處於平滑捲動動畫中（含垂直或水平）
  */
 export function isSmoothScrolling(): boolean {
-  return activeScrollRafId !== null;
+  return activeScrollRafId !== null || activeHorizontalScrollRafId !== null;
 }
 
 /**
@@ -108,6 +123,73 @@ export function animateScrollTo(
 }
 
 /**
+ * 具有物理阻尼感之 Ease-Out Cubic 水平平滑捲動引擎
+ * 與垂直捲動動畫完全獨立，支援 <code> / <pre> 等橫向捲動容器平滑接續
+ */
+export function animateHorizontalScrollTo(
+  target: HTMLElement,
+  targetLeft: number,
+  duration?: number
+): void {
+  const now = performance.now();
+  const isContinuous = now - lastHorizontalScrollInvokeTime < 240;
+  lastHorizontalScrollInvokeTime = now;
+
+  const defaultDuration = cursorStore.getState().advanced?.scrollDurationMs ?? 320;
+  const actualDuration =
+    typeof duration === 'number'
+      ? duration
+      : (isContinuous ? Math.min(180, defaultDuration * 0.6) : defaultDuration);
+
+  const currentPos = target.scrollLeft;
+  const startLeft = (isContinuous && currentTargetLeft !== null && Math.abs(currentTargetLeft - currentPos) < 120)
+    ? currentTargetLeft
+    : currentPos;
+
+  const maxScroll = Math.max(0, target.scrollWidth - target.clientWidth);
+  const clampedTarget = Math.max(0, Math.min(maxScroll, targetLeft));
+  const distance = clampedTarget - startLeft;
+
+  const isSmooth = cursorStore.getState().effects?.smoothScroll ?? true;
+  if (!isSmooth || Math.abs(distance) < 1) {
+    cancelActiveHorizontalScroll();
+    target.scrollLeft = clampedTarget;
+    return;
+  }
+
+  cancelActiveHorizontalScroll();
+  currentTargetLeft = clampedTarget;
+  const startTime = performance.now();
+  let prevAppliedOffset = 0;
+
+  function step(currentTime: number) {
+    const elapsed = Math.max(0, currentTime - startTime);
+    const progress = Math.min(1, elapsed / actualDuration);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    const nextAppliedOffset = distance * ease;
+    const deltaStep = nextAppliedOffset - prevAppliedOffset;
+    prevAppliedOffset = nextAppliedOffset;
+
+    if (Math.abs(deltaStep) > 0) {
+      target.scrollLeft += deltaStep;
+    }
+
+    if (progress < 1) {
+      activeHorizontalScrollRafId = requestAnimationFrame(step);
+    } else {
+      // 動畫結束時若目標貼齊最左或最右邊界，精準歸位避免子像素累加殘留 1px 誤差
+      if (clampedTarget === 0 || clampedTarget === maxScroll) {
+        target.scrollLeft = clampedTarget;
+      }
+      activeHorizontalScrollRafId = null;
+      currentTargetLeft = null;
+    }
+  }
+
+  activeHorizontalScrollRafId = requestAnimationFrame(step);
+}
+
+/**
  * 尋找最近的可捲動容器元素
  */
 export function getScrollParent(node: Node | null, containerRoot?: HTMLElement): HTMLElement | null {
@@ -173,5 +255,53 @@ export function getViewportMetrics(node: Node | null, containerRoot?: HTMLElemen
     viewHeight,
     parentTop,
     currentScroll
+  };
+}
+
+/**
+ * 尋找最近的可水平捲動容器元素（如 <pre>、<code> 或橫向表格外層）
+ */
+export function getHorizontalScrollParent(node: Node | null, containerRoot?: HTMLElement): HTMLElement | null {
+  let el = node instanceof HTMLElement ? node : node?.parentElement;
+  while (el && el !== document.body && el !== document.documentElement) {
+    try {
+      const style = window.getComputedStyle(el);
+      const overflowX = style.overflowX;
+      if ((overflowX === 'auto' || overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) {
+        return el;
+      }
+    } catch {
+      // 忽略跨域樣式讀取異常
+    }
+    if (containerRoot && el === containerRoot) {
+      break;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
+export interface HorizontalViewportMetrics {
+  scrollParent: HTMLElement;
+  viewWidth: number;
+  parentLeft: number;
+  currentScrollLeft: number;
+}
+
+/**
+ * 取得當前節點所在之水平可捲動容器度量
+ */
+export function getHorizontalViewportMetrics(
+  node: Node | null,
+  containerRoot?: HTMLElement
+): HorizontalViewportMetrics | null {
+  const scrollParent = getHorizontalScrollParent(node, containerRoot);
+  if (!scrollParent) return null;
+
+  return {
+    scrollParent,
+    viewWidth: scrollParent.clientWidth,
+    parentLeft: scrollParent.getBoundingClientRect().left,
+    currentScrollLeft: scrollParent.scrollLeft
   };
 }

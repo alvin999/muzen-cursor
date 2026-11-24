@@ -391,11 +391,11 @@ export class KeybindingRouter {
     };
 
     if (matchesKeybinding(e, bindings.moveLeft)) {
-      runMotionWithCount((c) => this.motionEngine.moveHorizontal(-c));
+      runMotionWithCount((c) => this.motionEngine.moveHorizontal(-c, e.repeat));
       return;
     }
     if (matchesKeybinding(e, bindings.moveRight)) {
-      runMotionWithCount((c) => this.motionEngine.moveHorizontal(c));
+      runMotionWithCount((c) => this.motionEngine.moveHorizontal(c, e.repeat));
       return;
     }
     if (matchesKeybinding(e, bindings.moveUp)) {
@@ -408,19 +408,19 @@ export class KeybindingRouter {
     }
     if (matchesKeybinding(e, bindings.wordForward)) {
       runMotionWithCount((c) => {
-        for (let i = 0; i < c; i++) this.motionEngine.moveWordForward();
+        for (let i = 0; i < c; i++) this.motionEngine.moveWordForward(e.repeat);
       });
       return;
     }
     if (matchesKeybinding(e, bindings.wordBackward)) {
       runMotionWithCount((c) => {
-        for (let i = 0; i < c; i++) this.motionEngine.moveWordBackward();
+        for (let i = 0; i < c; i++) this.motionEngine.moveWordBackward(e.repeat);
       });
       return;
     }
     if (matchesKeybinding(e, bindings.wordEnd)) {
       runMotionWithCount((c) => {
-        for (let i = 0; i < c; i++) this.motionEngine.moveWordEnd();
+        for (let i = 0; i < c; i++) this.motionEngine.moveWordEnd(e.repeat);
       });
       return;
     }

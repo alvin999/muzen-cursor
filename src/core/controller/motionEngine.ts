@@ -82,7 +82,7 @@ export class MotionEngine {
   /**
    * 水平移動 (h / l)
    */
-  public moveHorizontal(delta: number): void {
+  public moveHorizontal(delta: number, isRepeat: boolean = false): void {
     this.host.clearPreferredX();
     this.mediaController.clear();
     const current = this.host.getCurrentTarget();
@@ -128,7 +128,7 @@ export class MotionEngine {
     }
 
     if (moved) {
-      this.host.updateCursorPosition(true);
+      this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
     }
   }
 
@@ -259,7 +259,7 @@ export class MotionEngine {
   /**
    * 跳至下一個詞彙 (w)
    */
-  public moveWordForward(): void {
+  public moveWordForward(isRepeat: boolean = false): void {
     this.host.clearPreferredX();
     const target = this.host.getCurrentTarget();
     if (!target) {
@@ -273,7 +273,7 @@ export class MotionEngine {
 
     if (nextOffset < text.length) {
       target.offset = nextOffset;
-      this.host.updateCursorPosition(true);
+      this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
     } else {
       // 跨節點尋找下一個詞首
       const effectiveRoot = this.host.getEffectiveRoot();
@@ -287,7 +287,7 @@ export class MotionEngine {
           offset: initialOffset < nextText.length ? initialOffset : 0
         });
         this.host.updateActiveScope(nextNode);
-        this.host.updateCursorPosition(true);
+        this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
       }
     }
   }
@@ -295,7 +295,7 @@ export class MotionEngine {
   /**
    * 前退至上一個詞彙 (b)
    */
-  public moveWordBackward(): void {
+  public moveWordBackward(isRepeat: boolean = false): void {
     this.host.clearPreferredX();
     const target = this.host.getCurrentTarget();
     if (!target) {
@@ -309,7 +309,7 @@ export class MotionEngine {
 
     if (prevOffset < offset) {
       target.offset = prevOffset;
-      this.host.updateCursorPosition(true);
+      this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
     } else {
       // 跨至前一個文字節點
       const effectiveRoot = this.host.getEffectiveRoot();
@@ -323,7 +323,7 @@ export class MotionEngine {
           offset: lastWord
         });
         this.host.updateActiveScope(prevNode);
-        this.host.updateCursorPosition(true);
+        this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
       }
     }
   }
@@ -331,7 +331,7 @@ export class MotionEngine {
   /**
    * 跳至目前詞彙尾端 (e)
    */
-  public moveWordEnd(): void {
+  public moveWordEnd(isRepeat: boolean = false): void {
     this.host.clearPreferredX();
     const target = this.host.getCurrentTarget();
     if (!target) {
@@ -345,7 +345,7 @@ export class MotionEngine {
 
     if (endOffset < text.length) {
       target.offset = endOffset;
-      this.host.updateCursorPosition(true);
+      this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
     } else {
       const effectiveRoot = this.host.getEffectiveRoot();
       const isOutOfFlow = isOutOfNormalFlowWidget(node, effectiveRoot);
@@ -358,7 +358,7 @@ export class MotionEngine {
           offset: nextEnd
         });
         this.host.updateActiveScope(nextNode);
-        this.host.updateCursorPosition(true);
+        this.host.updateCursorPosition(true, undefined, false, false, undefined, isRepeat);
       }
     }
   }

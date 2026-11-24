@@ -292,24 +292,24 @@ export class CursorController {
     return this.pointerInteraction.openCurrentLink(this.currentTarget, inNewTab);
   }
 
-  public moveHorizontal(delta: number): void {
-    this.motionEngine.moveHorizontal(delta);
+  public moveHorizontal(delta: number, isRepeat: boolean = false): void {
+    this.motionEngine.moveHorizontal(delta, isRepeat);
   }
 
   public moveVertical(deltaRows: number, isRepeat: boolean = false): void {
     this.motionEngine.moveVertical(deltaRows, isRepeat);
   }
 
-  public moveWordForward(): void {
-    this.motionEngine.moveWordForward();
+  public moveWordForward(isRepeat: boolean = false): void {
+    this.motionEngine.moveWordForward(isRepeat);
   }
 
-  public moveWordBackward(): void {
-    this.motionEngine.moveWordBackward();
+  public moveWordBackward(isRepeat: boolean = false): void {
+    this.motionEngine.moveWordBackward(isRepeat);
   }
 
-  public moveWordEnd(): void {
-    this.motionEngine.moveWordEnd();
+  public moveWordEnd(isRepeat: boolean = false): void {
+    this.motionEngine.moveWordEnd(isRepeat);
   }
 
   public jumpToLineBoundary(isStart: boolean): void {

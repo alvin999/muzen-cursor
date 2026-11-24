@@ -1,7 +1,36 @@
 import { cursorStore } from '../cursorStore';
-import { animateScrollTo, cancelActiveScroll, isSmoothScrolling, getScrollParent, getViewportMetrics } from '../../utils/smoothScroller';
+import {
+  animateScrollTo,
+  animateHorizontalScrollTo,
+  cancelActiveScroll,
+  cancelActiveHorizontalScroll,
+  isSmoothScrolling,
+  getScrollParent,
+  getViewportMetrics,
+  getHorizontalViewportMetrics
+} from '../../utils/smoothScroller';
 import { logger } from '../../utils/logger';
 import { CursorHostContext, NavDirection } from './types';
+
+/**
+ * 統一執行可水平捲動容器的水平位移
+ * 依據是否為長按連發 (isRepeat) 自動切換零延遲 instant 推進與平滑阻尼動畫
+ */
+export function scrollHorizontalByDelta(
+  scrollTarget: HTMLElement,
+  currentScrollLeft: number,
+  delta: number,
+  options: { isRepeat: boolean; durationMs: number }
+): void {
+  if (options.isRepeat) {
+    cancelActiveHorizontalScroll();
+    scrollTarget.scrollLeft += delta;
+    return;
+  }
+
+  const targetScrollLeft = Math.max(0, currentScrollLeft + delta);
+  animateHorizontalScrollTo(scrollTarget, targetScrollLeft, options.durationMs);
+}
 
 /**
  * 統一執行視窗或可滾動容器的垂直位移
@@ -107,10 +136,7 @@ export class ScrollFollower {
         }
         scrollByDelta(scrollTarget, currentScroll, delta, { isRepeat, durationMs: scrollDuration });
       }
-      return;
-    }
-
-    if (navDirection === 'up') {
+    } else if (navDirection === 'up') {
       // 向上閱讀時，只允許因超過頂部視野而向上滾動，嚴禁向下反向回捲！
       if (curTop < padTop) {
         let delta = (padTop - curTop) + lineBuffer;
@@ -120,16 +146,47 @@ export class ScrollFollower {
         }
         scrollByDelta(scrollTarget, currentScroll, -delta, { isRepeat, durationMs: scrollDuration });
       }
-      return;
+    } else {
+      // 一般導航 (無明確垂直方向)：僅在字元完全滑出螢幕視野時進行最小安全回拉
+      if (curBottom > viewHeight - 20) {
+        const targetScroll = currentScroll + (curBottom - viewHeight + 60);
+        animateScrollTo(scrollTarget, targetScroll, scrollDuration);
+      } else if (curTop < 56) {
+        const targetScroll = Math.max(0, currentScroll - (60 - curTop));
+        animateScrollTo(scrollTarget, targetScroll, scrollDuration);
+      }
     }
 
-    // 一般導航 (無明確垂直方向)：僅在字元完全滑出螢幕視野時進行最小安全回拉
-    if (curBottom > viewHeight - 20) {
-      const targetScroll = currentScroll + (curBottom - viewHeight + 60);
-      animateScrollTo(scrollTarget, targetScroll, scrollDuration);
-    } else if (curTop < 56) {
-      const targetScroll = Math.max(0, currentScroll - (60 - curTop));
-      animateScrollTo(scrollTarget, targetScroll, scrollDuration);
+    // 同步追蹤水平可捲動容器（如 <pre> / <code> 長程式碼區塊）
+    this.followCursorHorizontally(node, rect, isRepeat);
+  }
+
+  /**
+   * 水平可捲動容器跟隨捲動（例如長程式碼區塊 <pre> / <code>）
+   */
+  public followCursorHorizontally(
+    node: Node,
+    rect: DOMRect,
+    isRepeat: boolean
+  ): void {
+    const metrics = getHorizontalViewportMetrics(node, this.host.getOptions()?.containerRoot);
+    if (!metrics) return;
+
+    const { scrollParent, viewWidth, parentLeft, currentScrollLeft } = metrics;
+    const curLeft = rect.left - parentLeft;
+    const curRight = rect.right - parentLeft;
+
+    const adv = cursorStore.getState().advanced;
+    const scrollDuration = isRepeat ? 80 : (adv?.scrollDurationMs ?? 320);
+    const padX = Math.min(Math.floor(viewWidth * 0.2), 48);
+    const charBuffer = Math.max(8, Math.min(24, Math.round(rect.width || 10)));
+
+    if (curRight > viewWidth - padX) {
+      const delta = curRight - (viewWidth - padX) + charBuffer;
+      scrollHorizontalByDelta(scrollParent, currentScrollLeft, delta, { isRepeat, durationMs: scrollDuration });
+    } else if (curLeft < padX) {
+      const delta = (padX - curLeft) + charBuffer;
+      scrollHorizontalByDelta(scrollParent, currentScrollLeft, -delta, { isRepeat, durationMs: scrollDuration });
     }
   }
 
@@ -203,29 +260,45 @@ export class ScrollFollower {
       const deadzoneTop = 70;
       const deadzoneBottom = viewHeight - 80;
 
-      // 若游標穩穩位於安全視野內，完全不作任何捲動 (零干擾原則)
-      if (curTop >= deadzoneTop && curBottom <= deadzoneBottom) {
-        return;
-      }
-
-      // 若游標超出死區 (被 Facebook 突變擠壓到頂部/底部外，或極度貼邊)：
+      // 若游標超出垂直死區 (被動態突變擠壓到頂部/底部外，或極度貼邊)：
       // 計算平滑補償量，將游標帶回舒適視野 (頂部偏向 28% 視野高度，底部偏向 70% 視野高度)
-      let targetScroll: number | null = null;
-      if (curTop < deadzoneTop) {
-        // 游標在頂部死區外或在視野上方：拉動視窗使游標落在約 28% 高度處
-        const desiredTop = Math.round(viewHeight * 0.28);
-        const delta = curTop - desiredTop;
-        targetScroll = Math.max(0, currentScroll + delta);
-      } else if (curBottom > deadzoneBottom) {
-        // 游標在底部死區外或在視野下方：拉動視窗使游標落在約 70% 高度處
-        const desiredBottom = Math.round(viewHeight * 0.70);
-        const delta = curBottom - desiredBottom;
-        targetScroll = Math.max(0, currentScroll + delta);
+      if (curTop < deadzoneTop || curBottom > deadzoneBottom) {
+        let targetScroll: number | null = null;
+        if (curTop < deadzoneTop) {
+          // 游標在頂部死區外或在視野上方：拉動視窗使游標落在約 28% 高度處
+          const desiredTop = Math.round(viewHeight * 0.28);
+          const delta = curTop - desiredTop;
+          targetScroll = Math.max(0, currentScroll + delta);
+        } else if (curBottom > deadzoneBottom) {
+          // 游標在底部死區外或在視野下方：拉動視窗使游標落在約 70% 高度處
+          const desiredBottom = Math.round(viewHeight * 0.70);
+          const delta = curBottom - desiredBottom;
+          targetScroll = Math.max(0, currentScroll + delta);
+        }
+
+        if (targetScroll !== null && Math.abs(targetScroll - currentScroll) > 10) {
+          // 220ms 柔和阻尼校正
+          animateScrollTo(scrollTarget, targetScroll, 220);
+        }
       }
 
-      if (targetScroll !== null && Math.abs(targetScroll - currentScroll) > 10) {
-        // 220ms 柔和阻尼校正
-        animateScrollTo(scrollTarget, targetScroll, 220);
+      // 水平容器停頓校正：確保 <pre> / <code> 等橫向容器內的游標停頓後仍位於可視範圍內
+      const hMetrics = getHorizontalViewportMetrics(node, this.host.getOptions()?.containerRoot);
+      if (hMetrics) {
+        const curLeft = rect.left - hMetrics.parentLeft;
+        const curRight = rect.right - hMetrics.parentLeft;
+        const hPad = Math.min(Math.floor(hMetrics.viewWidth * 0.15), 32);
+        let targetScrollLeft: number | null = null;
+
+        if (curRight > hMetrics.viewWidth - hPad) {
+          targetScrollLeft = hMetrics.currentScrollLeft + (curRight - (hMetrics.viewWidth - hPad)) + 16;
+        } else if (curLeft < hPad) {
+          targetScrollLeft = Math.max(0, hMetrics.currentScrollLeft - (hPad - curLeft) - 16);
+        }
+
+        if (targetScrollLeft !== null && Math.abs(targetScrollLeft - hMetrics.currentScrollLeft) > 8) {
+          animateHorizontalScrollTo(hMetrics.scrollParent, targetScrollLeft, 220);
+        }
       }
     } catch (err) {
       logger.warn('performDebounceRealignment error:', err);
