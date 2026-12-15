@@ -180,32 +180,60 @@ export function rgbToHex(r: number, g: number, b: number): string {
 
 /**
  * 向上取樣 body 與 html 計算背景色 (若為透明則進一步探測常見 SPA 根容器)
+ * 對半透明背景層進行 Alpha 合成，避免將低透明度淺色疊層誤判為純白底色
  */
 export function getEffectivePageBg(): { r: number; g: number; b: number } | null {
   if (typeof document === 'undefined') return null;
-  const html = document.documentElement;
   const body = document.body;
-  const targets: (HTMLElement | null)[] = [
-    body,
-    html,
+  const html = document.documentElement;
+  const baseTargets: (HTMLElement | null)[] = [body, html];
+  const semiLayers: { r: number; g: number; b: number; a: number }[] = [];
+
+  for (const el of baseTargets) {
+    if (!el) continue;
+    try {
+      const bg = window.getComputedStyle(el).backgroundColor;
+      const parsed = parseCssColor(bg);
+      if (!parsed || parsed.a <= 0.05) continue;
+
+      if (parsed.a >= 0.99) {
+        return semiLayers.length > 0
+          ? compositeRgbaLayers(semiLayers, { r: parsed.r, g: parsed.g, b: parsed.b })
+          : { r: parsed.r, g: parsed.g, b: parsed.b };
+      }
+      semiLayers.push(parsed);
+    } catch {
+      // 安全略過
+    }
+  }
+
+  const spaTargets: (HTMLElement | null)[] = [
     document.getElementById('root'),
     document.getElementById('__next'),
     document.getElementById('app'),
     document.querySelector('main')
   ];
 
-  for (const el of targets) {
+  for (const el of spaTargets) {
     if (!el) continue;
     try {
       const bg = window.getComputedStyle(el).backgroundColor;
       const parsed = parseCssColor(bg);
-      if (parsed && parsed.a > 0.05) {
+      if (!parsed || parsed.a <= 0.05) continue;
+
+      if (parsed.a >= 0.99) {
         return { r: parsed.r, g: parsed.g, b: parsed.b };
       }
+      return compositeRgbaLayers([parsed, ...semiLayers], { r: 255, g: 255, b: 255 });
     } catch {
       // 安全略過
     }
   }
+
+  if (semiLayers.length > 0) {
+    return compositeRgbaLayers(semiLayers, { r: 255, g: 255, b: 255 });
+  }
+
   return null;
 }
 

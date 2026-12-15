@@ -1,7 +1,7 @@
 import { LOCALES, Locale, Translations, detectDefaultLocale } from '../src/i18n/locales';
 import { formatKeyCombo, DEFAULT_ADVANCED_CONFIG, DEFAULT_KEYBINDINGS, KeybindingsConfig, TrailStyle } from '../src/core/cursorStore';
 import { checkExtensionUpdate, getCurrentVersion, ReleaseInfo } from '../src/utils/updater';
-import { SmartThemePalette } from '../src/utils/themeDetector';
+import { SmartThemePalette, calculateLuminance } from '../src/utils/themeDetector';
 import { SmearPhysicsEngine } from '../src/utils/smearPhysics';
 import { CanvasTrailEffects } from '../src/utils/canvasTrailEffects';
 
@@ -216,12 +216,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isAuto) {
       // 1. 切換至專屬的「✨ 智慧感應主題 (smart-adaptive)」
       root.setAttribute('data-theme', 'smart-adaptive');
-      root.classList.toggle('theme-light', detectedTheme === 'light');
 
-      // 2. 若有感應到網頁真實底色，讓 Popup 背景與網頁底色融為一體
-      if (bgRgb) {
+      // 2. 驗證感應到的網頁底色明暗是否與 detectedTheme 一致，避免白底白字或黑底黑字
+      const isExpectedLight = detectedTheme === 'light';
+      const isBgMatched = bgRgb
+        ? (calculateLuminance(bgRgb.r, bgRgb.g, bgRgb.b) >= 128) === isExpectedLight
+        : false;
+
+      root.classList.toggle('theme-light', isExpectedLight);
+
+      // 僅在底色明暗與當前主題模式相符時才注入網頁背景色，否則回退至 smart-adaptive 預設安全配色
+      if (bgRgb && isBgMatched) {
         root.style.setProperty('--bg-color', `rgb(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b})`);
-        if (detectedTheme === 'dark') {
+        if (!isExpectedLight) {
           // 深色網頁：卡片使用通透浮起層次
           const cardR = Math.min(255, bgRgb.r + 14);
           const cardG = Math.min(255, bgRgb.g + 14);
