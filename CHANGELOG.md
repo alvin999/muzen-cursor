@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [v0.2.4] - 2026-12-24
+
+### 繁體中文 (Traditional Chinese)
+#### ✨ 新增功能與體驗優化 (Features & Improvements)
+- **行首首個非空白字元跳轉 (`^` / `lineFirstNonBlank`)**：
+  - 新增 `^` 快捷鍵跳轉至當前行首個非空白字元，並同步更新 Popup 快捷鍵指引、進階設定按鍵清單、多國語系及 README（中／英／日）。
+  - 新增 `tests/navigation/line-first-non-blank.html` 測試夾具與自動化驗證案例。
+- **程式碼容器水平捲動追隨 (Horizontal Scroll Following)**：
+  - 支援在可水平捲動的程式碼區塊容器中進行游標水平移動時自動平滑捲動追隨（`scrollFollower` 與 `smoothScroller`）。
+- **智慧感應主題局部反色偵測 (Local Inverted Block Theme Adaptation)**：
+  - 擴展 `parseCssColor` 支援 CSS Color 4 空白分隔語法，並新增 `compositeRgbaLayers` 與 `getElementEffectiveBg` 處理半透明背景層疊混合。
+  - 自動偵測局部反色區塊（例如淺色網頁中的深色程式碼區塊），動態生成高對比 `localDynamicPalette` 並於 `CursorController` 依元素快取結果，套用至游標而不影響全域狀態列。
+- **翻頁回溯後照鏡 (Rearview Mirror) 主題適應與全寬顯示**：
+  - 調整後照鏡 HUD 隨當前主題動態配色，並擴展至整個可視視窗寬度。
+
+#### 🐛 錯誤修復與重構 (Bug Fixes & Refactoring)
+- **智慧主題白底白字對比修復**：修正智慧自適應主題在特定淺色背景下的白底白字對比問題。
+- **主題切換即時同步修復**：修正從智慧主題切換回手動主題時，游標與後照鏡未即時同步更新的問題。
+- **Popup 動態特效預覽優化**：
+  - 放緩動態充能（Kinetic Charge）預覽動畫，呈現漸層變色與白熱超頻效果。
+  - 後照鏡預覽改為垂直翻頁動畫搭配頂部 HUD 框架，並即時反映各項位移特效的開關狀態。
+- **按鍵合併工具重構**：抽出共用的 `mergeKeybindings` 輔助函式至 `cursorStore.ts`，簡化 `options`、`popup` 與 `content` 的重複邏輯。
+- **文件與多語系一致性**：統一切換快捷鍵標籤為分頁休眠相關說明（中／英／日 README 與 `locales.ts`），並修正 Flash Jump 示範 SVG 游標軌跡與目標標籤 `d` 對齊。
+
+---
+
+### English
+#### ✨ Features & Improvements
+- **First Non-Blank Character Motion (`^` / `lineFirstNonBlank`)**:
+  - Added `^` motion to jump to the first non-blank character on the current line, synced across Popup shortcut guide, Options keybindings, i18n locales, and READMEs (zh-TW/en/ja).
+  - Added `tests/navigation/line-first-non-blank.html` fixture and automated navigation tests.
+- **Horizontal Scroll Following for Scrollable Code Containers**:
+  - Added smooth horizontal scroll following when navigating inside horizontally scrollable code containers (`scrollFollower` and `smoothScroller`).
+- **Smart Theme Adaptation for Local Inverted Blocks**:
+  - Extended `parseCssColor` to support CSS Color 4 whitespace syntax, and added `compositeRgbaLayers` and `getElementEffectiveBg` for alpha-blended background resolution.
+  - Detects local inverted blocks (e.g., dark code blocks on light pages) to generate a high-contrast `localDynamicPalette` with per-element caching in `CursorController`, applied to the cursor without affecting the global status bar.
+- **Rearview Mirror Theme Adaptation & Full Viewport Width**:
+  - Adapted Rearview Mirror HUD styling to match the active theme and expanded its layout to full viewport width.
+
+#### 🐛 Bug Fixes & Refactoring
+- **Smart Theme Contrast Fix**: Prevented white-on-white contrast issues in the smart adaptive theme.
+- **Live Theme Sync Fix**: Fixed live synchronization when switching from smart theme back to a manual theme.
+- **Popup Motion Effects Preview Refinements**:
+  - Slowed down kinetic charge preview with gradual color shift and white-hot overdrive.
+  - Switched rearview mirror preview to a vertical paging animation with top HUD frame, and accurately reflected disabled toggle states during previews.
+- **Shared Keybinding Merge Helper**: Extracted `mergeKeybindings` into `cursorStore.ts` to deduplicate logic across `options`, `popup`, and `content`.
+- **Docs & Localization Alignment**: Renamed toggle shortcut label to tab sleep fallback across i18n and READMEs (zh-TW/en/ja), and aligned the Flash Jump demo SVG cursor trajectory with target badge `d`.
+
+---
+
 ## [v0.2.3] - 2026-11-19
 
 ### 繁體中文 (Traditional Chinese)
