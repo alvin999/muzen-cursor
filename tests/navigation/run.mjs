@@ -76,7 +76,7 @@ async function executeScenario({ name, htmlFile, port, testScript, timeoutMs = 1
             ${testScript}
           </script>
         `;
-        content = content.replace('</body>', `${injection}</body>`);
+        content = content.replace('</body>', () => `${injection}</body>`);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(content);
       } else if (req.url === '/dist/content/index.js') {
@@ -429,11 +429,198 @@ async function runAllNavigationTests() {
   const isWikiDivertPassed = wikiDivertReport.leakedToSidebar === 0 && wikiDivertReport.upwardJumps === 0 && wikiDivertReport.reachedHeading;
   console.log(`👉 測試判定: ${isWikiDivertPassed ? '✅ PASS (主閱讀流完美隔離，零截胡，零倒退)' : '❌ FAIL'}`);
 
+  // ==============================================================
+  // 場景 3: 視覺行首 (0) 與首個非空白字元 (^) 精準對齊測試
+  // ==============================================================
+  const lineStartScript = `
+    (async function() {
+      try {
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      await sleep(500);
+
+      const getCursorLeft = () => {
+        const host = document.querySelector('#muzen-cursor-host-root');
+        const el = host && host.shadowRoot ? host.shadowRoot.querySelector('.muzen-cursor-overlay') : null;
+        return el ? el.getBoundingClientRect().left : null;
+      };
+
+      const getCharLeft = (node, offset) => {
+        const r = document.createRange();
+        r.setStart(node, offset);
+        r.setEnd(node, offset + 1);
+        return r.getBoundingClientRect().left;
+      };
+
+      const clickChar = async (el, node, offset) => {
+        const r = document.createRange();
+        r.setStart(node, offset);
+        r.setEnd(node, offset + 1);
+        const rect = r.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('click', {
+          clientX: rect.left + 2,
+          clientY: rect.top + 2,
+          bubbles: true,
+          cancelable: true
+        }));
+        await sleep(220);
+      };
+
+      const pressKey = async (key, shiftKey = false, code = '') => {
+        window.dispatchEvent(new KeyboardEvent('keydown', {
+          key,
+          code,
+          shiftKey,
+          bubbles: true,
+          cancelable: true
+        }));
+        await sleep(220);
+      };
+
+      const near = (a, b, tol = 3) => a !== null && b !== null && Math.abs(a - b) <= tol;
+
+      // 1. 純文字縮排程式碼行: "    const value = 42;"
+      const codePlain = document.getElementById('code-plain');
+      const plainNode = codePlain.firstChild;
+      const plainZeroX = getCharLeft(plainNode, 0);
+      const plainCaretX = getCharLeft(plainNode, 4); // 'c'
+      const plainEndX = getCharLeft(plainNode, plainNode.textContent.length - 1); // ';'
+
+      await clickChar(codePlain, plainNode, 18); // '4'
+      await pressKey('0', false, 'Digit0');
+      const plainAfter0 = getCursorLeft();
+      await pressKey('^', true, 'Digit6');
+      const plainAfterCaretFrom0 = getCursorLeft();
+      await pressKey('$', true, 'Digit4');
+      const plainAfterEnd = getCursorLeft();
+      await pressKey('^', true, 'Digit6');
+      const plainAfterCaretFromEnd = getCursorLeft();
+
+      // 2. 含行內標籤 <span> 的縮排程式碼行: "    <span class='kw'>let</span> total = 1;"
+      const codeInline = document.getElementById('code-inline');
+      const inlineSpaceNode = codeInline.firstChild;
+      const inlineKwNode = codeInline.querySelector('.kw').firstChild;
+      const inlineTailNode = codeInline.lastChild;
+      const inlineZeroX = getCharLeft(inlineSpaceNode, 0);
+      const inlineCaretX = getCharLeft(inlineKwNode, 0); // 'l'
+
+      await clickChar(codeInline, inlineTailNode, inlineTailNode.textContent.indexOf('1'));
+      await pressKey('0', false, 'Digit0');
+      const inlineAfter0 = getCursorLeft();
+      await pressKey('^', true, 'Digit6');
+      const inlineAfterCaret = getCursorLeft();
+
+      // 3. 純空白行: "    "
+      const codeBlank = document.getElementById('code-blank');
+      const blankNode = codeBlank.firstChild;
+      const blankZeroX = getCharLeft(blankNode, 0);
+
+      await clickChar(codeBlank, blankNode, 2);
+      await pressKey('^', true, 'Digit6');
+      const blankAfterCaret = getCursorLeft();
+
+      // 4. 一般 HTML 段落（瀏覽器折疊前導空白）: "<p>   Hello world</p>"
+      const paraNormal = document.getElementById('para-normal');
+      const paraNode = paraNormal.firstChild;
+      const paraHelloX = getCharLeft(paraNode, paraNode.textContent.indexOf('H'));
+
+      await clickChar(paraNormal, paraNode, paraNode.textContent.indexOf('w'));
+      await pressKey('0', false, 'Digit0');
+      const paraAfter0 = getCursorLeft();
+      await pressKey('^', true, 'Digit6');
+      const paraAfterCaret = getCursorLeft();
+
+      const cases = [
+        {
+          name: '純文字縮排: 0 停在空白行首',
+          expected: Math.round(plainZeroX),
+          actual: Math.round(plainAfter0),
+          pass: near(plainAfter0, plainZeroX)
+        },
+        {
+          name: '純文字縮排: 從 0 按 ^ 跳至首個非空白字元 c',
+          expected: Math.round(plainCaretX),
+          actual: Math.round(plainAfterCaretFrom0),
+          pass: near(plainAfterCaretFrom0, plainCaretX)
+        },
+        {
+          name: '純文字縮排: $ 跳至行尾 ;',
+          expected: Math.round(plainEndX),
+          actual: Math.round(plainAfterEnd),
+          pass: near(plainAfterEnd, plainEndX)
+        },
+        {
+          name: '純文字縮排: 從 ; 按 ^ 跳回首個非空白字元 c',
+          expected: Math.round(plainCaretX),
+          actual: Math.round(plainAfterCaretFromEnd),
+          pass: near(plainAfterCaretFromEnd, plainCaretX)
+        },
+        {
+          name: '行內標籤縮排: 0 停在空白行首',
+          expected: Math.round(inlineZeroX),
+          actual: Math.round(inlineAfter0),
+          pass: near(inlineAfter0, inlineZeroX)
+        },
+        {
+          name: '行內標籤縮排: ^ 跨節點跳至 <span> 內首字元 l',
+          expected: Math.round(inlineCaretX),
+          actual: Math.round(inlineAfterCaret),
+          pass: near(inlineAfterCaret, inlineCaretX)
+        },
+        {
+          name: '純空白行: ^ 退回行首不越界',
+          expected: Math.round(blankZeroX),
+          actual: Math.round(blankAfterCaret),
+          pass: near(blankAfterCaret, blankZeroX)
+        },
+        {
+          name: '一般 HTML 段落: 0 與 ^ 皆停在 H',
+          expected: Math.round(paraHelloX),
+          actual: Math.round(paraAfterCaret),
+          pass: near(paraAfter0, paraHelloX) && near(paraAfterCaret, paraHelloX)
+        }
+      ];
+
+      fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          success: true,
+          cases
+        })
+      });
+      } catch (err) {
+        fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            success: false,
+            error: err && err.stack ? err.stack : String(err)
+          })
+        });
+      }
+    })();
+  `;
+
+  const lineStartReport = await executeScenario({
+    name: '視覺行首 (0) 與首個非空白字元 (^) 精準對齊測試',
+    htmlFile: 'line-first-non-blank.html',
+    port: 4023,
+    testScript: lineStartScript
+  });
+
+  console.log('📊 0 / ^ / $ 視覺行邊界測試結果:');
+  if (lineStartReport.error) {
+    console.error('❌ 場景 3 執行例外:', lineStartReport.error);
+  }
+  console.table(lineStartReport.cases);
+  const isLineStartPassed = Array.isArray(lineStartReport.cases) && lineStartReport.cases.every(c => c.pass);
+  console.log(`👉 測試判定: ${isLineStartPassed ? '✅ PASS (0 / ^ / $ 視覺行邊界精準對齊)' : '❌ FAIL'}`);
+
   console.log('\n===============================================================');
   console.log('🎉 導航測試套件執行完成！');
   console.log('===============================================================');
 
-  if (!isFbPassed || !isWikiDivertPassed) {
+  if (!isFbPassed || !isWikiDivertPassed || !isLineStartPassed) {
     process.exit(1);
   }
 }

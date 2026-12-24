@@ -187,6 +187,7 @@ export type KeyActionId =
   | 'wordBackward'
   | 'wordEnd'
   | 'lineStart'
+  | 'lineFirstNonBlank'
   | 'lineEnd'
   | 'halfPageDown'
   | 'halfPageUp'
@@ -271,6 +272,7 @@ export const DEFAULT_KEYBINDINGS: KeybindingsConfig = {
     wordBackward: { key: 'b', enabled: true },
     wordEnd: { key: 'e', enabled: true },
     lineStart: { key: '0', enabled: true },
+    lineFirstNonBlank: { key: '^', enabled: true },
     lineEnd: { key: '$', enabled: true },
     halfPageDown: { key: 'd', enabled: true },
     halfPageUp: { key: 'u', enabled: true },

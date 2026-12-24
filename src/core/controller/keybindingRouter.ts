@@ -428,6 +428,10 @@ export class KeybindingRouter {
       runMotionNoCount(() => this.motionEngine.jumpToLineBoundary(true));
       return;
     }
+    if (matchesKeybinding(e, bindings.lineFirstNonBlank)) {
+      runMotionNoCount(() => this.motionEngine.jumpToLineBoundary(true, true));
+      return;
+    }
     if (matchesKeybinding(e, bindings.lineEnd)) {
       runMotionNoCount(() => this.motionEngine.jumpToLineBoundary(false));
       return;

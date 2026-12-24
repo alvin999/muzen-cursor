@@ -373,6 +373,8 @@ export interface Translations {
   descWordEnd: string;
   actionLineStart: string;
   descLineStart: string;
+  actionLineFirstNonBlank: string;
+  descLineFirstNonBlank: string;
   actionLineEnd: string;
   descLineEnd: string;
   actionHalfPageDown: string;
@@ -638,7 +640,7 @@ export const LOCALES: Record<Locale, Translations> = {
     shortcutHjkl: '字元 / 行 移動',
     shortcutHalfPage: '向下 / 向上半頁跳轉',
     shortcutWbe: '中英文智慧跳詞 / 詞尾',
-    shortcutLineBoundary: '跳至行首 / 行尾',
+    shortcutLineBoundary: '跳至行首 / 首個字元 / 行尾',
     shortcutDocBoundary: '全文開頭 / 結尾',
     shortcutVisual: '字元 / 行選取 / 複製',
     shortcutEscape: '淺層待命 / 退出選取',
@@ -891,6 +893,8 @@ export const LOCALES: Record<Locale, Translations> = {
     descWordEnd: '跳至當前或下一個詞彙結尾',
     actionLineStart: '跳至行首 (Line Start)',
     descLineStart: '瞬移至當前視覺行最前端',
+    actionLineFirstNonBlank: '跳至行首非空白字元 (First Non-Blank)',
+    descLineFirstNonBlank: '跳過縮排空白，停在當前視覺行第一個非空白字元',
     actionLineEnd: '跳至行尾 (Line End)',
     descLineEnd: '瞬移至當前視覺行最末端',
     actionHalfPageDown: '向下半頁 (Half-page Down)',
@@ -1154,7 +1158,7 @@ export const LOCALES: Record<Locale, Translations> = {
     shortcutHjkl: 'Char / Line Navigation',
     shortcutHalfPage: 'Half-page Down / Up',
     shortcutWbe: 'Smart Word Navigation (w/b/e)',
-    shortcutLineBoundary: 'Line Start / End',
+    shortcutLineBoundary: 'Line Start / First Char / End',
     shortcutDocBoundary: 'Document Start / End',
     shortcutVisual: 'Char / Line Visual / Yank',
     shortcutEscape: 'Light Standby / Deselect',
@@ -1407,6 +1411,8 @@ export const LOCALES: Record<Locale, Translations> = {
     descWordEnd: 'Jump to end of current/next word',
     actionLineStart: 'Line Start',
     descLineStart: 'Jump to beginning of visual line',
+    actionLineFirstNonBlank: 'First Non-Blank',
+    descLineFirstNonBlank: 'Skip leading indentation to first non-whitespace character',
     actionLineEnd: 'Line End',
     descLineEnd: 'Jump to end of visual line',
     actionHalfPageDown: 'Half-page Down',
@@ -1670,7 +1676,7 @@ export const LOCALES: Record<Locale, Translations> = {
     shortcutHjkl: '文字 / 行 移動',
     shortcutHalfPage: '半ページ下 / 上移動',
     shortcutWbe: '単語移動 / 語尾へ',
-    shortcutLineBoundary: '行頭 / 行末へジャンプ',
+    shortcutLineBoundary: '行頭 / 非空白先頭 / 行末へ',
     shortcutDocBoundary: '文書の先頭 / 末尾',
     shortcutVisual: '文字 / 行選択 / コピー',
     shortcutEscape: '浅い待機 / 選択解除',
@@ -1923,6 +1929,8 @@ export const LOCALES: Record<Locale, Translations> = {
     descWordEnd: '現在または次の単語の末尾へジャンプ',
     actionLineStart: '行頭へジャンプ',
     descLineStart: '現在の行の先頭へ瞬時に移動',
+    actionLineFirstNonBlank: '行の最初の非空白文字へ',
+    descLineFirstNonBlank: '先頭のインデントを飛ばして最初の文字へ移動',
     actionLineEnd: '行末へジャンプ',
     descLineEnd: '現在の行の末尾へ瞬時に移動',
     actionHalfPageDown: '半ページ下へ',

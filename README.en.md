@@ -149,7 +149,8 @@ During long-form reading, mouse wheel scrolling frequently causes readers to los
 | <kbd>w</kbd> | Jump forward to the start of the next word | Smart CJK and alphanumeric word jump |
 | <kbd>b</kbd> | Jump backward to the start of the previous word | Smart CJK and alphanumeric word jump |
 | <kbd>e</kbd> | Jump forward to the end of the word | Precise word-end snapping |
-| <kbd>0</kbd> / <kbd>^</kbd> | Jump to the start of the current visual line | Snaps to line start |
+| <kbd>0</kbd> | Jump to the start of the current visual line | Snaps to line start |
+| <kbd>^</kbd> | Jump to the first non-blank character of the current visual line | Skips leading indentation (e.g. code blocks) |
 | <kbd>$</kbd> | Jump to the end of the current visual line | Snaps to line end |
 | <kbd>g</kbd> <kbd>g</kbd> | Jump to the top of the document | Scrolls to top |
 | <kbd>G</kbd> | Jump to the end of the document | Scrolls to bottom |

@@ -76,6 +76,7 @@ const KEY_GROUPS: KeyGroupDef[] = [
       { id: 'wordBackward', nameKey: 'actionWordBackward', descKey: 'descWordBackward' },
       { id: 'wordEnd', nameKey: 'actionWordEnd', descKey: 'descWordEnd' },
       { id: 'lineStart', nameKey: 'actionLineStart', descKey: 'descLineStart' },
+      { id: 'lineFirstNonBlank', nameKey: 'actionLineFirstNonBlank', descKey: 'descLineFirstNonBlank' },
       { id: 'lineEnd', nameKey: 'actionLineEnd', descKey: 'descLineEnd' }
     ]
   },

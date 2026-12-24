@@ -364,9 +364,9 @@ export class MotionEngine {
   }
 
   /**
-   * 跳至行首 (0) 或行尾 ($)
+   * 跳至行首 (0)、首個非空白字元 (^) 或行尾 ($)
    */
-  public jumpToLineBoundary(isStart: boolean): void {
+  public jumpToLineBoundary(isStart: boolean, firstNonBlank: boolean = false): void {
     this.host.clearPreferredX();
     const target = this.host.getCurrentTarget();
     if (!target) {
@@ -375,7 +375,7 @@ export class MotionEngine {
     }
 
     // 透過 CSSOM 精確計算真實視覺行邊界 (穿透 <b>, <span> 等行內標籤並相容折行)
-    const boundary = findVisualLineBoundary(target, isStart, this.host.getEffectiveRoot());
+    const boundary = findVisualLineBoundary(target, isStart, this.host.getEffectiveRoot(), firstNonBlank);
     this.host.setCurrentTarget(boundary);
     this.host.updateCursorPosition(true);
   }

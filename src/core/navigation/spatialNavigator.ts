@@ -563,7 +563,8 @@ export function computeWaypointsBetween(
 export function findVisualLineBoundary(
   target: TextTarget,
   isStart: boolean,
-  rootElement: HTMLElement
+  rootElement: HTMLElement,
+  firstNonBlank = false
 ): TextTarget {
   try {
     const charRect = getCharRectOfTarget(target);
@@ -585,10 +586,12 @@ export function findVisualLineBoundary(
         const text = currentNode.textContent || '';
         const startIdx = Math.min(offset - 1, text.length - 1);
 
+        let hitLineBoundary = false;
         for (let i = startIdx; i >= 0; i--) {
           const ch = text[i];
           if (ch === '\n' || ch === '\r') {
-            return bestTarget;
+            hitLineBoundary = true;
+            break;
           }
 
           range.setStart(currentNode, i);
@@ -601,9 +604,12 @@ export function findVisualLineBoundary(
             bestTarget = { node: currentNode, offset: i };
           } else {
             // 已向上折入上一行
-            return bestTarget;
+            hitLineBoundary = true;
+            break;
           }
         }
+
+        if (hitLineBoundary) break;
 
         // 穿透至前一個文字節點 (如 <b>, <span> 前方)
         const prevNode = findPrevTextNode(currentNode, rootElement, isOutOfFlow);
@@ -611,6 +617,37 @@ export function findVisualLineBoundary(
 
         currentNode = prevNode;
         offset = currentNode.textContent?.length || 0;
+      }
+
+      if (firstNonBlank) {
+        let scanNode: Text | null = bestTarget.node;
+        let scanStart = bestTarget.offset;
+        while (scanNode) {
+          const text = scanNode.textContent || '';
+          for (let i = scanStart; i < text.length; i++) {
+            const ch = text[i];
+            if (ch === '\n' || ch === '\r') {
+              return bestTarget;
+            }
+
+            range.setStart(scanNode, i);
+            range.setEnd(scanNode, i + 1);
+            const rect = range.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+
+            if (Math.abs(rect.top - lineTop) > tolerance) {
+              return bestTarget;
+            }
+            if (!/\s/.test(ch)) {
+              return { node: scanNode, offset: i };
+            }
+          }
+
+          const nextNode = findNextTextNode(scanNode, rootElement, isOutOfFlow);
+          if (!nextNode) break;
+          scanNode = nextNode;
+          scanStart = 0;
+        }
       }
     } else {
       // 往右掃描行尾

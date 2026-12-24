@@ -127,7 +127,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const updateShortcutGuides = (keybindings?: KeybindingsConfig) => {
     const config = keybindings || DEFAULT_KEYBINDINGS;
-    const bindings = config.bindings || DEFAULT_KEYBINDINGS.bindings;
+    const bindings = {
+      ...DEFAULT_KEYBINDINGS.bindings,
+      ...(config.bindings || {})
+    };
 
     const escDoubleEl = document.getElementById('guide-esc-double');
     if (escDoubleEl && bindings.escapeDouble) {
@@ -166,6 +169,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (bindings.openLink?.enabled) parts.push(formatToKbds(bindings.openLink));
       if (bindings.openLinkNewTab?.enabled) parts.push(formatToKbds(bindings.openLinkNewTab));
       if (parts.length > 0) linkEl.innerHTML = parts.join(' / ');
+    }
+    const boundaryEl = document.getElementById('guide-boundary');
+    if (boundaryEl && (bindings.lineStart || bindings.lineFirstNonBlank || bindings.lineEnd)) {
+      const parts: string[] = [];
+      if (bindings.lineStart?.enabled) parts.push(formatToKbds(bindings.lineStart));
+      if (bindings.lineFirstNonBlank?.enabled) parts.push(formatToKbds(bindings.lineFirstNonBlank));
+      if (bindings.lineEnd?.enabled) parts.push(formatToKbds(bindings.lineEnd));
+      if (parts.length > 0) boundaryEl.innerHTML = parts.join(' / ');
     }
   };
 
