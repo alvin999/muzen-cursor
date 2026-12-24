@@ -1,6 +1,6 @@
 import { initCursorHost } from './hostElement';
 import { CursorController } from '../core/cursorController';
-import { cursorStore, DEFAULT_ADVANCED_CONFIG, DEFAULT_KEYBINDINGS } from '../core/cursorStore';
+import { cursorStore, DEFAULT_ADVANCED_CONFIG, DEFAULT_KEYBINDINGS, mergeKeybindings } from '../core/cursorStore';
 import { detectPageSmartInfo, observeThemeChange, SmartThemeInfo } from '../utils/themeDetector';
 import { logger } from '../utils/logger';
 
@@ -218,14 +218,7 @@ function main(): void {
       }
       if (result.muzen_keybindings && typeof result.muzen_keybindings === 'object') {
         cursorStore.setState({
-          keybindings: {
-            ...DEFAULT_KEYBINDINGS,
-            ...result.muzen_keybindings,
-            bindings: {
-              ...DEFAULT_KEYBINDINGS.bindings,
-              ...(result.muzen_keybindings.bindings || {})
-            }
-          }
+          keybindings: mergeKeybindings(result.muzen_keybindings)
         });
       }
       if (result.muzen_effects) {
@@ -278,16 +271,8 @@ function main(): void {
         cursorStore.setState({ glow: changes.muzen_glow.newValue });
       }
       if (changes.muzen_keybindings) {
-        const updatedKeys = changes.muzen_keybindings.newValue || {};
         cursorStore.setState({
-          keybindings: {
-            ...DEFAULT_KEYBINDINGS,
-            ...updatedKeys,
-            bindings: {
-              ...DEFAULT_KEYBINDINGS.bindings,
-              ...(updatedKeys.bindings || {})
-            }
-          }
+          keybindings: mergeKeybindings(changes.muzen_keybindings.newValue)
         });
       }
       if (changes.muzen_enabled) {

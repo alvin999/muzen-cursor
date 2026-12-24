@@ -1,5 +1,5 @@
 import { LOCALES, Locale, Translations, detectDefaultLocale } from '../src/i18n/locales';
-import { formatKeyCombo, DEFAULT_ADVANCED_CONFIG, DEFAULT_KEYBINDINGS, KeybindingsConfig, TrailStyle } from '../src/core/cursorStore';
+import { formatKeyCombo, DEFAULT_ADVANCED_CONFIG, mergeKeybindings, KeybindingsConfig, TrailStyle } from '../src/core/cursorStore';
 import { checkExtensionUpdate, getCurrentVersion, ReleaseInfo } from '../src/utils/updater';
 import { SmartThemePalette, calculateLuminance } from '../src/utils/themeDetector';
 import { SmearPhysicsEngine } from '../src/utils/smearPhysics';
@@ -126,11 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const updateShortcutGuides = (keybindings?: KeybindingsConfig) => {
-    const config = keybindings || DEFAULT_KEYBINDINGS;
-    const bindings = {
-      ...DEFAULT_KEYBINDINGS.bindings,
-      ...(config.bindings || {})
-    };
+    const bindings = mergeKeybindings(keybindings).bindings;
 
     const escDoubleEl = document.getElementById('guide-esc-double');
     if (escDoubleEl && bindings.escapeDouble) {

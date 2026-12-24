@@ -291,6 +291,21 @@ export const DEFAULT_KEYBINDINGS: KeybindingsConfig = {
 };
 
 /**
+ * 將外部儲存的按鍵設定與預設值安全合併，確保新增的預設快捷鍵不會在舊資料中缺漏
+ */
+export function mergeKeybindings(saved?: Partial<KeybindingsConfig> | null): KeybindingsConfig {
+  const source = saved && typeof saved === 'object' ? saved : {};
+  return {
+    ...DEFAULT_KEYBINDINGS,
+    ...source,
+    bindings: {
+      ...DEFAULT_KEYBINDINGS.bindings,
+      ...(source.bindings || {})
+    }
+  };
+}
+
+/**
  * 格式化按鍵組合成人類可讀的標籤字串 (例如 "alt + v", "esc", "V (shift + v)", "gg", "esc esc")
  */
 export function formatKeyCombo(binding?: KeybindingDef): string {

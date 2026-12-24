@@ -9,6 +9,7 @@ import {
   KeyActionId,
   KeybindingsConfig,
   DEFAULT_KEYBINDINGS,
+  mergeKeybindings,
   formatKeyCombo,
   JumpMode
 } from '../src/core/cursorStore';
@@ -999,21 +1000,7 @@ function loadConfig(): void {
       if (res.muzen_theme) sandboxTheme = res.muzen_theme;
       if (res.muzen_shape) sandboxShape = res.muzen_shape;
 
-      if (res.muzen_keybindings && typeof res.muzen_keybindings === 'object') {
-        currentKeybindings = {
-          ...DEFAULT_KEYBINDINGS,
-          ...res.muzen_keybindings,
-          bindings: {
-            ...DEFAULT_KEYBINDINGS.bindings,
-            ...(res.muzen_keybindings.bindings || {})
-          }
-        };
-      } else {
-        currentKeybindings = {
-          ...DEFAULT_KEYBINDINGS,
-          bindings: { ...DEFAULT_KEYBINDINGS.bindings }
-        };
-      }
+      currentKeybindings = mergeKeybindings(res.muzen_keybindings);
 
       const themeSel = document.getElementById('sandbox-theme') as HTMLSelectElement | null;
       if (themeSel) {
@@ -1068,9 +1055,9 @@ function loadConfig(): void {
     const localKeys = localStorage.getItem('muzen_keybindings');
     if (localKeys) {
       try {
-        currentKeybindings = { ...DEFAULT_KEYBINDINGS, ...JSON.parse(localKeys) };
+        currentKeybindings = mergeKeybindings(JSON.parse(localKeys));
       } catch {
-        currentKeybindings = { ...DEFAULT_KEYBINDINGS };
+        currentKeybindings = mergeKeybindings();
       }
     }
 
@@ -1175,14 +1162,7 @@ function initEvents(): void {
         populateForm(currentConfig);
       }
       if (changes.muzen_keybindings && changes.muzen_keybindings.newValue) {
-        currentKeybindings = {
-          ...DEFAULT_KEYBINDINGS,
-          ...changes.muzen_keybindings.newValue,
-          bindings: {
-            ...DEFAULT_KEYBINDINGS.bindings,
-            ...(changes.muzen_keybindings.newValue.bindings || {})
-          }
-        };
+        currentKeybindings = mergeKeybindings(changes.muzen_keybindings.newValue);
         renderKeybindingsList();
         cursorStore.setState({ keybindings: currentKeybindings });
       }
