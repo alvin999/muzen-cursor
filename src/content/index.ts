@@ -163,7 +163,7 @@ function main(): void {
 
   // 4. 讀取持久化設定
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
-    chrome.storage.sync.get(['muzen_enabled', 'muzen_locale', 'muzen_theme', 'muzen_auto_theme', 'muzen_dark_theme', 'muzen_light_theme', 'muzen_shape', 'muzen_thickness', 'muzen_glow', 'muzen_effects', 'muzen_show_status_bar', 'muzen_excluded_sites', 'muzen_animation', 'muzen_advanced', 'muzen_keybindings'], (result) => {
+    chrome.storage.sync.get(['muzen_enabled', 'muzen_locale', 'muzen_theme', 'muzen_auto_theme', 'muzen_dark_theme', 'muzen_light_theme', 'muzen_shape', 'muzen_thickness', 'muzen_glow', 'muzen_effects', 'muzen_show_status_bar', 'muzen_show_advanced_status_bar', 'muzen_excluded_sites', 'muzen_animation', 'muzen_advanced', 'muzen_keybindings'], (result) => {
       if (typeof result.muzen_enabled === 'boolean') {
         cursorStore.setState({ enabled: result.muzen_enabled });
       }
@@ -304,6 +304,16 @@ function main(): void {
       }
       if (changes.muzen_effects) {
         cursorStore.setState({ effects: changes.muzen_effects.newValue });
+      }
+      if (changes.muzen_show_status_bar && typeof changes.muzen_show_status_bar.newValue === 'boolean') {
+        cursorStore.setState({ showStatusBar: changes.muzen_show_status_bar.newValue });
+      }
+      if (changes.muzen_show_advanced_status_bar && typeof changes.muzen_show_advanced_status_bar.newValue === 'boolean') {
+        cursorStore.setState({ showAdvancedStatusBar: changes.muzen_show_advanced_status_bar.newValue });
+      }
+      if (changes.muzen_excluded_sites && Array.isArray(changes.muzen_excluded_sites.newValue)) {
+        const isExcluded = isHostnameExcluded(window.location.hostname, changes.muzen_excluded_sites.newValue);
+        cursorStore.setState({ isExcluded, visible: !isExcluded && cursorStore.getState().visible });
       }
     });
   }

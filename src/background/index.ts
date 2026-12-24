@@ -112,6 +112,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true; // 保持非同步通訊通道開放
   }
 
+  if (message.type === 'OPEN_OPTIONS_PAGE') {
+    if (typeof chrome.runtime.openOptionsPage === 'function') {
+      chrome.runtime.openOptionsPage();
+      sendResponse({ success: true });
+    } else {
+      chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html') });
+      sendResponse({ success: true });
+    }
+    return true;
+  }
+
   // 後照鏡功能：擷取可見視窗快照
   if (message.type === 'CAPTURE_TAB_SNAPSHOT') {
     try {

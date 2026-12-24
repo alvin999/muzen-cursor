@@ -404,6 +404,17 @@ export interface Translations {
   actionFlashSearch: string;
   descFlashSearch: string;
   statusLinkBadge: string;
+  statusMenuLightSleep: string;
+  statusMenuWakeCursor: string;
+  statusMenuDeepSleep: string;
+  statusMenuAdvancedBar: string;
+  statusMenuHideBar: string;
+  statusMenuExcludeSite: string;
+  statusMenuRestoreSite: string;
+  statusMenuOpenOptions: string;
+  noticeLightSleep: string;
+  noticeSiteExcluded: string;
+  noticeStatusBarHidden: string;
 
   recordKeyBtn: string;
   recordingKeyPrompt: string;
@@ -924,6 +935,17 @@ export const LOCALES: Record<Locale, Translations> = {
     actionFlashSearch: 'Flash 搜尋跳轉 (flash.nvim)',
     descFlashSearch: '輸入關鍵字即時過濾畫面所有文字並自動分配無衝突跳轉標籤',
     statusLinkBadge: '連結',
+    statusMenuLightSleep: '淺層休眠',
+    statusMenuWakeCursor: '喚醒游標',
+    statusMenuDeepSleep: '深層休眠',
+    statusMenuAdvancedBar: '進階狀態列',
+    statusMenuHideBar: '隱藏狀態列',
+    statusMenuExcludeSite: '停用此網站',
+    statusMenuRestoreSite: '恢復此網站',
+    statusMenuOpenOptions: '開啟完整設定頁',
+    noticeLightSleep: '💤 已進入淺層休眠 (按 j 喚醒)',
+    noticeSiteExcluded: '🚫 已將此網站加入排除名單',
+    noticeStatusBarHidden: '🙈 狀態列已隱藏（可於擴充功能選單或設定頁開啟）',
 
     recordKeyBtn: '點擊錄製',
     recordingKeyPrompt: '請按下按鍵組合...',
@@ -1442,6 +1464,17 @@ export const LOCALES: Record<Locale, Translations> = {
     actionFlashSearch: 'Flash Search Jump (flash.nvim)',
     descFlashSearch: 'Type characters to filter visible text and jump with conflict-free labels',
     statusLinkBadge: 'Link',
+    statusMenuLightSleep: 'Light Sleep',
+    statusMenuWakeCursor: 'Wake Cursor',
+    statusMenuDeepSleep: 'Deep Sleep',
+    statusMenuAdvancedBar: 'Advanced Status Bar',
+    statusMenuHideBar: 'Hide Status Bar',
+    statusMenuExcludeSite: 'Disable on This Site',
+    statusMenuRestoreSite: 'Restore on This Site',
+    statusMenuOpenOptions: 'Open Full Settings',
+    noticeLightSleep: '💤 Light sleep (press j to wake)',
+    noticeSiteExcluded: '🚫 Added site to excluded list',
+    noticeStatusBarHidden: '🙈 Status bar hidden (re-enable in popup or settings)',
 
     recordKeyBtn: 'Record Key',
     recordingKeyPrompt: 'Press key combination...',
@@ -1960,6 +1993,17 @@ export const LOCALES: Record<Locale, Translations> = {
     actionFlashSearch: 'Flash 検索ジャンプ (flash.nvim)',
     descFlashSearch: '文字を入力して画面内のテキストを絞り込み、衝突しないラベルで移動',
     statusLinkBadge: 'リンク',
+    statusMenuLightSleep: '浅いスリープ',
+    statusMenuWakeCursor: 'カーソルを復帰',
+    statusMenuDeepSleep: '深いスリープ',
+    statusMenuAdvancedBar: '拡張ステータスバー',
+    statusMenuHideBar: 'ステータスバーを隠す',
+    statusMenuExcludeSite: 'このサイトで無効化',
+    statusMenuRestoreSite: 'このサイトで復元',
+    statusMenuOpenOptions: '詳細設定を開く',
+    noticeLightSleep: '💤 浅いスリープに入りました (j で復帰)',
+    noticeSiteExcluded: '🚫 このサイトを除外リストに追加しました',
+    noticeStatusBarHidden: '🙈 ステータスバーを非表示（拡張機能または設定から再表示）',
 
     recordKeyBtn: 'キー割り当て',
     recordingKeyPrompt: 'キーを押してください...',

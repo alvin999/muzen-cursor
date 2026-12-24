@@ -982,7 +982,7 @@ function saveConfig(silent = false): void {
 
 function loadConfig(): void {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
-    chrome.storage.sync.get(['muzen_advanced', 'muzen_thickness', 'muzen_glow', 'muzen_theme', 'muzen_auto_theme', 'muzen_dark_theme', 'muzen_light_theme', 'muzen_shape', 'muzen_effects', 'muzen_locale', 'muzen_keybindings', 'muzen_excluded_sites'], (res) => {
+    chrome.storage.sync.get(['muzen_advanced', 'muzen_thickness', 'muzen_glow', 'muzen_theme', 'muzen_auto_theme', 'muzen_dark_theme', 'muzen_light_theme', 'muzen_shape', 'muzen_effects', 'muzen_show_status_bar', 'muzen_show_advanced_status_bar', 'muzen_locale', 'muzen_keybindings', 'muzen_excluded_sites'], (res) => {
       const savedLocale = (res.muzen_locale as Locale) || detectDefaultLocale();
       applyLocale(savedLocale);
 
@@ -1026,6 +1026,18 @@ function loadConfig(): void {
       } else if (trailStyleSel) {
         trailStyleSel.value = resolveTrailStyle(cursorStore.getState().effects);
       }
+
+      // 載入底部狀態列顯示偏好
+      const showStatusBar = res.muzen_show_status_bar !== false;
+      const showAdvancedStatusBar = res.muzen_show_advanced_status_bar !== false;
+      const statusBarChk = document.getElementById('opt-show-status-bar') as HTMLInputElement | null;
+      const advStatusBarChk = document.getElementById('opt-show-advanced-status-bar') as HTMLInputElement | null;
+      if (statusBarChk) statusBarChk.checked = showStatusBar;
+      if (advStatusBarChk) {
+        advStatusBarChk.checked = showAdvancedStatusBar;
+        advStatusBarChk.disabled = !showStatusBar;
+      }
+      cursorStore.setState({ showStatusBar, showAdvancedStatusBar });
 
       // 載入完全停用名單
       const excludedInput = document.getElementById('excluded-sites-input') as HTMLTextAreaElement | null;
@@ -1114,6 +1126,20 @@ function initEvents(): void {
       if (areaName !== 'sync') return;
       if (changes.muzen_locale && changes.muzen_locale.newValue) {
         applyLocale(changes.muzen_locale.newValue as Locale);
+      }
+      if (changes.muzen_show_status_bar && typeof changes.muzen_show_status_bar.newValue === 'boolean') {
+        const show = changes.muzen_show_status_bar.newValue;
+        const statusBarChk = document.getElementById('opt-show-status-bar') as HTMLInputElement | null;
+        const advStatusBarChk = document.getElementById('opt-show-advanced-status-bar') as HTMLInputElement | null;
+        if (statusBarChk) statusBarChk.checked = show;
+        if (advStatusBarChk) advStatusBarChk.disabled = !show;
+        cursorStore.setState({ showStatusBar: show });
+      }
+      if (changes.muzen_show_advanced_status_bar && typeof changes.muzen_show_advanced_status_bar.newValue === 'boolean') {
+        const showAdv = changes.muzen_show_advanced_status_bar.newValue;
+        const advStatusBarChk = document.getElementById('opt-show-advanced-status-bar') as HTMLInputElement | null;
+        if (advStatusBarChk) advStatusBarChk.checked = showAdv;
+        cursorStore.setState({ showAdvancedStatusBar: showAdv });
       }
       if (changes.muzen_theme && changes.muzen_theme.newValue) {
         sandboxTheme = changes.muzen_theme.newValue;
@@ -1553,6 +1579,27 @@ function initEvents(): void {
     const chk = e.target as HTMLInputElement;
     currentKeybindings.horizontalWrap = chk.checked;
     saveKeybindings();
+  });
+
+  // 12e. 底部狀態列顯示 / 隱藏與進階資訊切換
+  document.getElementById('opt-show-status-bar')?.addEventListener('change', (e) => {
+    const show = (e.target as HTMLInputElement).checked;
+    const advChk = document.getElementById('opt-show-advanced-status-bar') as HTMLInputElement | null;
+    if (advChk) advChk.disabled = !show;
+    cursorStore.setState({ showStatusBar: show });
+    if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
+      chrome.storage.sync.set({ muzen_show_status_bar: show });
+    }
+    showToast();
+  });
+
+  document.getElementById('opt-show-advanced-status-bar')?.addEventListener('change', (e) => {
+    const showAdv = (e.target as HTMLInputElement).checked;
+    cursorStore.setState({ showAdvancedStatusBar: showAdv });
+    if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
+      chrome.storage.sync.set({ muzen_show_advanced_status_bar: showAdv });
+    }
+    showToast();
   });
 
   // 13. 自訂 Modal 事件綁定 (取消/確認/背景點擊/快捷鍵)

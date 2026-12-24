@@ -231,6 +231,33 @@
 
             </div>
           </div>
+
+          <!-- 模組: 底部狀態列顯示與進階資訊 -->
+          <div class="setting-group">
+            <div class="group-header">
+              <span class="group-icon">📊</span>
+              <div class="group-title-wrap">
+                <h2 class="group-title" data-i18n="statusBarSectionLabel">右下角即時狀態列</h2>
+                <p class="group-desc" data-i18n="statusBarSectionDesc">於網頁右下角顯示當前模式與閱讀進度</p>
+              </div>
+            </div>
+            <div class="field-card" style="max-width: 640px;">
+              <div class="checkbox-row" style="display: flex; align-items: center;">
+                <label class="switch-small">
+                  <input type="checkbox" id="opt-show-status-bar" checked>
+                  <span class="slider-small"></span>
+                </label>
+                <span style="font-size: 13px; margin-left: 8px;" data-i18n="statusBarSectionLabel">右下角即時狀態列</span>
+              </div>
+              <div class="checkbox-row" style="padding-top: 10px; display: flex; align-items: center;">
+                <label class="switch-small">
+                  <input type="checkbox" id="opt-show-advanced-status-bar" checked>
+                  <span class="slider-small"></span>
+                </label>
+                <span style="font-size: 13px; color: var(--color-fg-muted, #7c6f64); margin-left: 8px;" data-i18n="statusBarAdvancedLabel">顯示章節標題與預估剩餘時間</span>
+              </div>
+            </div>
+          </div>
         </div><!-- 結束 tab-geometry -->
 
         <!-- 標籤 2: 物理與動態 (Physics & Motion) -->

@@ -61,6 +61,7 @@ export class MuzenCursorHost {
     this.shadow.appendChild(this.overlay.getStyleSheet());
     this.shadow.appendChild(this.overlay.getElement());
     this.shadow.appendChild(this.statusBar.getElement());
+    this.shadow.appendChild(this.statusBar.getMenuElement());
     this.shadow.appendChild(this.jumpMenu.getElement());
     this.shadow.appendChild(this.rearviewMirror.getElement());
     this.shadow.appendChild(this.flashOverlay.getElement());
