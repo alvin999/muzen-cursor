@@ -1,5 +1,6 @@
 import { cursorStore } from '../cursorStore';
 import { TextTarget } from '../wordNavigator';
+import { isSmoothScrolling } from '../../utils/smoothScroller';
 import { NavDirection } from './types';
 
 /**
@@ -9,6 +10,7 @@ export class RearviewManager {
   private static readonly SNAPSHOT_CROP_HEIGHT = 92;
 
   private cachedSnapshotUrl: string | null = null;
+  private cachedDirtyTop = 0;
   private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSnapshotTime = 0;
 
@@ -39,31 +41,45 @@ export class RearviewManager {
 
   /**
    * 預先在背景擷取當前視窗快照 (防抖 200ms)
-   * 若裁切區域真的重疊到後照鏡 (例如文章最頂端)，直接跳過本次重拍以避免拍到自己且零閃爍
+   * - 若頁面仍在平滑滾動中，順延 120ms 等畫面穩定再拍
+   * - 拍攝當下若後照鏡開啟，記錄頂部污染高度 (dirtyTop)，避免裁切到舊後照鏡
+   * - 若裁切區域真的重疊到後照鏡 (例如文章最頂端)，直接跳過本次重拍以避免拍到自己且零閃爍
    */
   public requestBackgroundSnapshot(): void {
-    if (this.snapshotTimer) {
-      clearTimeout(this.snapshotTimer);
-    }
-    this.snapshotTimer = setTimeout(() => {
-      this.snapshotTimer = null;
-      const now = Date.now();
-      if (now - this.lastSnapshotTime < 250) return;
-      const mirrorEl = this.getMirrorElement();
-      if (mirrorEl && this.doesCropOverlapMirror(mirrorEl)) return;
-      try {
-        if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-          chrome.runtime.sendMessage({ type: 'CAPTURE_TAB_SNAPSHOT' }, (resp) => {
-            if (!chrome.runtime.lastError && resp && resp.success && resp.dataUrl) {
-              this.cachedSnapshotUrl = resp.dataUrl;
-              this.lastSnapshotTime = Date.now();
-            }
-          });
-        }
-      } catch {
-        // 忽略通訊例外
+    const schedule = (delayMs: number) => {
+      if (this.snapshotTimer) {
+        clearTimeout(this.snapshotTimer);
       }
-    }, 200);
+      this.snapshotTimer = setTimeout(() => {
+        this.snapshotTimer = null;
+        if (isSmoothScrolling()) {
+          schedule(120);
+          return;
+        }
+        const now = Date.now();
+        if (now - this.lastSnapshotTime < 250) return;
+        const mirrorEl = this.getMirrorElement();
+        if (mirrorEl && this.doesCropOverlapMirror(mirrorEl)) return;
+        const capturedDirtyTop = (mirrorEl && cursorStore.getState().isRearviewOpen)
+          ? Math.max(0, mirrorEl.getBoundingClientRect().bottom + 8)
+          : 0;
+        try {
+          if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+            chrome.runtime.sendMessage({ type: 'CAPTURE_TAB_SNAPSHOT' }, (resp) => {
+              if (!chrome.runtime.lastError && resp && resp.success && resp.dataUrl) {
+                this.cachedSnapshotUrl = resp.dataUrl;
+                this.cachedDirtyTop = capturedDirtyTop;
+                this.lastSnapshotTime = Date.now();
+              }
+            });
+          }
+        } catch {
+          // 忽略通訊例外
+        }
+      }, delayMs);
+    };
+
+    schedule(200);
   }
 
   /**
@@ -95,6 +111,7 @@ export class RearviewManager {
             sectionTitle,
             timestamp: performance.now(),
             snapshotUrl: snapshot || undefined,
+            snapshotDirtyTop: snapshot ? this.cachedDirtyTop : 0,
             cursorRect: curRect ? { ...curRect } : undefined,
             devicePixelRatio: dpr,
             scrollY
@@ -132,5 +149,6 @@ export class RearviewManager {
       this.snapshotTimer = null;
     }
     this.cachedSnapshotUrl = null;
+    this.cachedDirtyTop = 0;
   }
 }

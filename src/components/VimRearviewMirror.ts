@@ -425,6 +425,16 @@ export class VimRearviewMirror {
     notice: NonNullable<CursorState['rearviewNotice']>,
     state: CursorState
   ): void {
+    const cropH = 92;
+    const dirtyTop = notice.snapshotDirtyTop || 0;
+    const cropY = notice.cursorRect
+      ? Math.max(0, Math.min(window.innerHeight - cropH, (notice.cursorRect.y + notice.cursorRect.height / 2) - cropH / 2))
+      : 0;
+    // 若待裁切區落入舊後照鏡的污染範圍，直接不反應 (保留目前狀態，避免切換成突兀的純文字或產生鏡中鏡)
+    if (notice.snapshotUrl && notice.cursorRect && dirtyTop > 0 && cropY < dirtyTop) {
+      return;
+    }
+
     this.clearHideTimer();
     this.isHiding = false;
     this.lastDirection = notice.direction;
@@ -449,13 +459,12 @@ export class VimRearviewMirror {
     this.container.style.display = 'block';
     this.container.style.opacity = '0';
 
-    // 若有真實畫面快照與游標座標，以 Canvas 繪製與視窗等寬的局部畫面
     if (notice.snapshotUrl && notice.cursorRect && this.canvasCtx) {
       this.contentEl.style.display = 'none';
       this.canvasEl.style.display = 'block';
       this.renderSnapshot(notice.snapshotUrl, notice.cursorRect, notice.devicePixelRatio || 1, state);
     } else {
-      // 否則退回文字摘要
+      // 僅在完全沒有可用快照時退回文字摘要
       this.canvasEl.style.display = 'none';
       this.contentEl.style.display = '-webkit-box';
       this.contentEl.textContent = notice.text;

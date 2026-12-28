@@ -435,6 +435,7 @@ export interface CursorState {
     sectionTitle?: string;
     timestamp: number;
     snapshotUrl?: string; // 視窗真實畫面快照 (DataURL)
+    snapshotDirtyTop?: number; // 拍攝當下後照鏡所佔之頂部污染高度 (px，0 代表整張乾淨)
     cursorRect?: CursorRect; // 剛才游標在視窗中的絕對座標
     devicePixelRatio?: number; // 螢幕 DPR
     scrollY?: number; // 剛才出發當下的視窗捲動 Y 座標 (供點擊跳回)
