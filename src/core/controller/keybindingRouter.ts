@@ -119,6 +119,21 @@ export class KeybindingRouter {
       return;
     }
 
+    // 0.3 若後照鏡 HUD 開啟中：按單鍵 p 優先切換釘選 (暫停/恢復自動關閉)，不影響其他閱讀按鍵
+    if (
+      state.isRearviewOpen &&
+      e.key.toLowerCase() === 'p' &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.shiftKey
+    ) {
+      intercept();
+      this.clearPendingKeys();
+      cursorStore.setState({ isRearviewPinned: !state.isRearviewPinned });
+      return;
+    }
+
     // 0.5 處理數字計數前綴 (Count Prefix，例如 5j, 10k, 3w)
     const isPlainNumber = /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey;
     if (isPlainNumber && this.handleCountPrefix(e.key, intercept)) {
@@ -193,6 +208,18 @@ export class KeybindingRouter {
     if (state.isJumpMenuOpen) {
       this.interceptEvent(e);
       this.jumpHistoryManager.closeMenu();
+      this.lastEscTime = 0;
+      return;
+    }
+
+    // 若後照鏡 HUD 開啟中，優先關閉後照鏡並解除釘選，重置 Esc 計時器避免誤觸深層關閉
+    if (state.isRearviewOpen) {
+      this.interceptEvent(e);
+      cursorStore.setState({
+        isRearviewOpen: false,
+        isRearviewPinned: false,
+        rearviewNotice: null
+      });
       this.lastEscTime = 0;
       return;
     }

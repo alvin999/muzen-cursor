@@ -427,6 +427,8 @@ export interface CursorState {
   isMediaTarget?: boolean; // 當前游標是否停駐於圖片/媒體元素上
   mediaInfo?: MediaTargetInfo | null; // 當前停駐媒體元素之中繼資訊
   lightboxImage?: LightboxImageState | null; // 圖片燈箱檢視器狀態
+  isRearviewOpen?: boolean; // 翻頁回溯後照鏡是否顯示中 (供鍵盤優先關閉/釘選判斷)
+  isRearviewPinned?: boolean; // 翻頁回溯後照鏡是否處於釘選常駐狀態
   rearviewNotice?: {
     text: string;
     direction: 'up' | 'down';
@@ -435,6 +437,7 @@ export interface CursorState {
     snapshotUrl?: string; // 視窗真實畫面快照 (DataURL)
     cursorRect?: CursorRect; // 剛才游標在視窗中的絕對座標
     devicePixelRatio?: number; // 螢幕 DPR
+    scrollY?: number; // 剛才出發當下的視窗捲動 Y 座標 (供點擊跳回)
   } | null; // 翻頁回溯後照鏡之剛才出發段落畫面快照與方向
 }
 
@@ -491,6 +494,8 @@ class CursorStore {
     isMediaTarget: false,
     mediaInfo: null,
     lightboxImage: null,
+    isRearviewOpen: false,
+    isRearviewPinned: false,
     rearviewNotice: null
   };
 

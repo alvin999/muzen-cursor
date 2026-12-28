@@ -55,6 +55,7 @@ export class RearviewManager {
       const curRect = cursorStore.getState().rect;
       const snapshot = this.cachedSnapshotUrl;
       const dpr = window.devicePixelRatio || 1;
+      const scrollY = window.scrollY;
 
       if (snippet && snippet.length > 0) {
         cursorStore.setState({
@@ -65,7 +66,8 @@ export class RearviewManager {
             timestamp: performance.now(),
             snapshotUrl: snapshot || undefined,
             cursorRect: curRect ? { ...curRect } : undefined,
-            devicePixelRatio: dpr
+            devicePixelRatio: dpr,
+            scrollY
           }
         });
       }

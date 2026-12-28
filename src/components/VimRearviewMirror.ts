@@ -7,19 +7,40 @@ import { THEME_PALETTES } from './VimCursorOverlay';
  * 並在畫面上精準標記出發時游標停駐的位置，讓讀者大腦一眼對齊視覺記憶，徹底消除認知阻礙。
  */
 export class VimRearviewMirror {
+  private static readonly AUTO_HIDE_MS = 5000;
+  private static readonly HOVER_LEAVE_GRACE_MS = 700;
+  private static readonly UNPIN_GRACE_MS = 1000;
+
   private container: HTMLElement;
   private headerEl: HTMLElement;
+  private titleGroupEl: HTMLElement;
   private titleLabel: HTMLElement;
   private sectionBadge: HTMLElement;
+  private actionsEl: HTMLElement;
+  private statusHintEl: HTMLElement;
+  private pinBtn: HTMLButtonElement;
+  private closeBtn: HTMLButtonElement;
   private contentEl: HTMLElement;
   private canvasEl: HTMLCanvasElement;
   private canvasCtx: CanvasRenderingContext2D | null;
+  private progressBarEl: HTMLElement;
 
   private unsubscribe: (() => void) | null = null;
   private hideTimer: number | null = null;
   private lastTimestamp = 0;
+  private lastDirection: 'up' | 'down' = 'down';
+  private lastScrollY: number | null = null;
   private isShown = false;
+  private isHiding = false;
+  private isHovered = false;
+  private isPinned = false;
   private currentImageObj: HTMLImageElement | null = null;
+
+  private readonly onPointerEnter: () => void;
+  private readonly onPointerLeave: () => void;
+  private readonly onPinClick: (e: MouseEvent) => void;
+  private readonly onCloseClick: (e: MouseEvent) => void;
+  private readonly onJumpBackClick: (e: MouseEvent) => void;
 
   constructor() {
     this.container = document.createElement('div');
@@ -27,6 +48,9 @@ export class VimRearviewMirror {
 
     this.headerEl = document.createElement('div');
     this.headerEl.className = 'muzen-rearview-header';
+
+    this.titleGroupEl = document.createElement('div');
+    this.titleGroupEl.className = 'muzen-rearview-title-group';
 
     this.titleLabel = document.createElement('span');
     this.titleLabel.className = 'muzen-rearview-title';
@@ -36,8 +60,34 @@ export class VimRearviewMirror {
     this.sectionBadge.className = 'muzen-rearview-section';
     this.sectionBadge.style.display = 'none';
 
-    this.headerEl.appendChild(this.titleLabel);
-    this.headerEl.appendChild(this.sectionBadge);
+    this.titleGroupEl.appendChild(this.titleLabel);
+    this.titleGroupEl.appendChild(this.sectionBadge);
+
+    // 右側狀態提示與操作按鈕
+    this.actionsEl = document.createElement('div');
+    this.actionsEl.className = 'muzen-rearview-actions';
+
+    this.statusHintEl = document.createElement('span');
+    this.statusHintEl.className = 'muzen-rearview-hint';
+
+    this.pinBtn = document.createElement('button');
+    this.pinBtn.type = 'button';
+    this.pinBtn.className = 'muzen-rearview-btn';
+    this.pinBtn.title = '釘選 / 解除釘選 (p)';
+    this.pinBtn.textContent = '📌 p';
+
+    this.closeBtn = document.createElement('button');
+    this.closeBtn.type = 'button';
+    this.closeBtn.className = 'muzen-rearview-btn';
+    this.closeBtn.title = '關閉 (Esc)';
+    this.closeBtn.textContent = '✕';
+
+    this.actionsEl.appendChild(this.statusHintEl);
+    this.actionsEl.appendChild(this.pinBtn);
+    this.actionsEl.appendChild(this.closeBtn);
+
+    this.headerEl.appendChild(this.titleGroupEl);
+    this.headerEl.appendChild(this.actionsEl);
 
     // 畫面截圖局部預覽 Canvas
     this.canvasEl = document.createElement('canvas');
@@ -48,9 +98,55 @@ export class VimRearviewMirror {
     this.contentEl = document.createElement('div');
     this.contentEl.className = 'muzen-rearview-content';
 
+    // 底部 2px 自動關閉倒數進度條
+    this.progressBarEl = document.createElement('div');
+    this.progressBarEl.className = 'muzen-rearview-progress';
+
     this.container.appendChild(this.headerEl);
     this.container.appendChild(this.canvasEl);
     this.container.appendChild(this.contentEl);
+    this.container.appendChild(this.progressBarEl);
+
+    // 綁定滑鼠 Hover 與按鈕互動
+    this.onPointerEnter = () => this.handlePointerEnter();
+    this.onPointerLeave = () => this.handlePointerLeave();
+    this.onPinClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const nextPinned = !this.isPinned;
+      cursorStore.setState({ isRearviewPinned: nextPinned });
+    };
+    this.onCloseClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      cursorStore.setState({
+        isRearviewOpen: false,
+        isRearviewPinned: false,
+        rearviewNotice: null
+      });
+    };
+    this.onJumpBackClick = (e: MouseEvent) => {
+      if (this.lastScrollY === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const targetY = this.lastScrollY;
+      cursorStore.setState({
+        isRearviewOpen: false,
+        isRearviewPinned: false,
+        rearviewNotice: null
+      });
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    };
+
+    this.canvasEl.title = '點擊跳回剛才讀到的位置';
+    this.contentEl.title = '點擊跳回剛才讀到的位置';
+
+    this.container.addEventListener('pointerenter', this.onPointerEnter);
+    this.container.addEventListener('pointerleave', this.onPointerLeave);
+    this.pinBtn.addEventListener('click', this.onPinClick);
+    this.closeBtn.addEventListener('click', this.onCloseClick);
+    this.canvasEl.addEventListener('click', this.onJumpBackClick);
+    this.contentEl.addEventListener('click', this.onJumpBackClick);
 
     this.applyStyles();
     this.bindStore();
@@ -86,6 +182,7 @@ export class VimRearviewMirror {
     this.container.style.display = 'none';
     this.container.style.opacity = '0';
     this.container.style.borderRadius = '0 0 14px 14px';
+    this.container.style.overflow = 'hidden';
     this.container.style.backdropFilter = 'blur(20px)';
     this.container.style.setProperty('-webkit-backdrop-filter', 'blur(20px)');
     this.container.style.fontFamily = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif';
@@ -94,13 +191,20 @@ export class VimRearviewMirror {
     // 頂部徽章標籤欄
     this.headerEl.style.display = 'flex';
     this.headerEl.style.alignItems = 'center';
+    this.headerEl.style.justifyContent = 'space-between';
     this.headerEl.style.gap = '8px';
     this.headerEl.style.padding = '0 16px';
     this.headerEl.style.marginBottom = '6px';
 
+    this.titleGroupEl.style.display = 'flex';
+    this.titleGroupEl.style.alignItems = 'center';
+    this.titleGroupEl.style.gap = '8px';
+    this.titleGroupEl.style.minWidth = '0';
+
     this.titleLabel.style.fontSize = '11px';
     this.titleLabel.style.fontWeight = '600';
     this.titleLabel.style.letterSpacing = '0.4px';
+    this.titleLabel.style.whiteSpace = 'nowrap';
 
     this.sectionBadge.style.fontSize = '10.5px';
     this.sectionBadge.style.padding = '1px 6px';
@@ -110,6 +214,29 @@ export class VimRearviewMirror {
     this.sectionBadge.style.overflow = 'hidden';
     this.sectionBadge.style.textOverflow = 'ellipsis';
 
+    this.actionsEl.style.display = 'flex';
+    this.actionsEl.style.alignItems = 'center';
+    this.actionsEl.style.gap = '6px';
+    this.actionsEl.style.flexShrink = '0';
+
+    this.statusHintEl.style.fontSize = '10.5px';
+    this.statusHintEl.style.letterSpacing = '0.2px';
+    this.statusHintEl.style.whiteSpace = 'nowrap';
+
+    const styleBtn = (btn: HTMLButtonElement) => {
+      btn.style.appearance = 'none';
+      btn.style.border = 'none';
+      btn.style.borderRadius = '4px';
+      btn.style.padding = '2px 7px';
+      btn.style.fontSize = '10.5px';
+      btn.style.lineHeight = '1.3';
+      btn.style.cursor = 'pointer';
+      btn.style.fontFamily = 'inherit';
+      btn.style.transition = 'background 0.15s ease, color 0.15s ease, border-color 0.15s ease';
+    };
+    styleBtn(this.pinBtn);
+    styleBtn(this.closeBtn);
+
     // Canvas 局部快照預覽樣式 (與視窗等寬，不裁切左右邊界)
     this.canvasEl.style.display = 'none';
     this.canvasEl.style.borderRadius = '0';
@@ -118,6 +245,7 @@ export class VimRearviewMirror {
     this.canvasEl.style.width = '100%';
     this.canvasEl.style.maxWidth = 'none';
     this.canvasEl.style.height = 'auto';
+    this.canvasEl.style.cursor = 'pointer';
 
     // 句子純文字備援
     this.contentEl.style.padding = '0 16px';
@@ -129,6 +257,16 @@ export class VimRearviewMirror {
     this.contentEl.style.webkitLineClamp = '2';
     this.contentEl.style.webkitBoxOrient = 'vertical';
     this.contentEl.style.overflow = 'hidden';
+    this.contentEl.style.cursor = 'pointer';
+
+    // 底部 2px 自動關閉倒數進度條
+    this.progressBarEl.style.position = 'absolute';
+    this.progressBarEl.style.left = '0';
+    this.progressBarEl.style.bottom = '0';
+    this.progressBarEl.style.height = '2px';
+    this.progressBarEl.style.width = '100%';
+    this.progressBarEl.style.transformOrigin = 'left center';
+    this.progressBarEl.style.pointerEvents = 'none';
 
     this.applyThemeStyles(cursorStore.getState());
   }
@@ -155,6 +293,87 @@ export class VimRearviewMirror {
     this.canvasEl.style.boxShadow = isLight ? 'inset 0 0 8px rgba(0, 0, 0, 0.08)' : 'inset 0 0 10px rgba(0, 0, 0, 0.5)';
 
     this.contentEl.style.color = isLight ? '#282828' : '#fbf1c7';
+
+    this.statusHintEl.style.color = isLight ? 'rgba(60, 60, 60, 0.7)' : 'rgba(235, 219, 178, 0.65)';
+    this.progressBarEl.style.background = `rgba(${r}, ${g}, ${b}, ${this.isHovered || this.isPinned ? 0.95 : 0.72})`;
+
+    this.pinBtn.style.border = `1px solid ${this.isPinned ? `rgba(${r}, ${g}, ${b}, 0.75)` : (isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)')}`;
+    this.pinBtn.style.background = this.isPinned
+      ? `rgba(${r}, ${g}, ${b}, ${isLight ? 0.2 : 0.26})`
+      : (isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)');
+    this.pinBtn.style.color = this.isPinned
+      ? `rgba(${r}, ${g}, ${b}, 1)`
+      : (isLight ? 'rgba(40, 40, 40, 0.85)' : 'rgba(235, 219, 178, 0.88)');
+
+    this.closeBtn.style.border = `1px solid ${isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)'}`;
+    this.closeBtn.style.background = isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)';
+    this.closeBtn.style.color = isLight ? 'rgba(40, 40, 40, 0.85)' : 'rgba(235, 219, 178, 0.88)';
+  }
+
+  private updateStatusIndicators(): void {
+    const dirArrow = this.lastDirection === 'up' ? '▲' : '▼';
+    const icon = this.isPinned ? '📌' : '🪞';
+    this.titleLabel.textContent = `${icon} ${dirArrow} 剛才讀到`;
+
+    if (this.isPinned) {
+      this.statusHintEl.textContent = '已釘選';
+      this.pinBtn.textContent = '📌 解除 (p)';
+    } else if (this.isHovered) {
+      this.statusHintEl.textContent = '已暫停';
+      this.pinBtn.textContent = '📌 釘選 (p)';
+    } else {
+      this.statusHintEl.textContent = '';
+      this.pinBtn.textContent = '📌 p';
+    }
+  }
+
+  private clearHideTimer(): void {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+  }
+
+  private freezeProgressBar(): void {
+    this.progressBarEl.style.transition = 'none';
+    this.progressBarEl.style.transform = 'scaleX(1)';
+  }
+
+  private startAutoHideCountdown(durationMs: number): void {
+    this.clearHideTimer();
+    if (this.isPinned || this.isHovered || !this.isShown || this.isHiding) {
+      this.freezeProgressBar();
+      return;
+    }
+
+    this.progressBarEl.style.transition = 'none';
+    this.progressBarEl.style.transform = 'scaleX(1)';
+    void this.progressBarEl.offsetWidth; // 強制重繪以重啟進度條動畫
+    this.progressBarEl.style.transition = `transform ${durationMs}ms linear`;
+    this.progressBarEl.style.transform = 'scaleX(0)';
+
+    this.hideTimer = window.setTimeout(() => {
+      this.hide();
+    }, durationMs);
+  }
+
+  private handlePointerEnter(): void {
+    if (!this.isShown || this.isHiding) return;
+    this.isHovered = true;
+    this.clearHideTimer();
+    this.freezeProgressBar();
+    this.updateStatusIndicators();
+    this.applyThemeStyles(cursorStore.getState());
+  }
+
+  private handlePointerLeave(): void {
+    if (!this.isHovered) return;
+    this.isHovered = false;
+    this.updateStatusIndicators();
+    this.applyThemeStyles(cursorStore.getState());
+    if (this.isShown && !this.isHiding && !this.isPinned) {
+      this.startAutoHideCountdown(VimRearviewMirror.HOVER_LEAVE_GRACE_MS);
+    }
   }
 
   private bindStore(): void {
@@ -168,7 +387,7 @@ export class VimRearviewMirror {
     const isEnabled = state.effects?.rearviewMirror !== false;
 
     if (!isEnabled || !notice) {
-      if (this.isShown && !notice) {
+      if (this.isShown && !this.isHiding && !notice) {
         this.hide();
       }
       return;
@@ -176,8 +395,27 @@ export class VimRearviewMirror {
 
     if (notice.timestamp !== this.lastTimestamp) {
       this.lastTimestamp = notice.timestamp;
+      this.isPinned = Boolean(state.isRearviewPinned);
       this.show(notice, state);
-    } else if (this.isShown) {
+      return;
+    }
+
+    if (this.isShown && !this.isHiding) {
+      // 同步鍵盤 (p) 或按鈕觸發的釘選狀態變更
+      const nextPinned = Boolean(state.isRearviewPinned);
+      if (nextPinned !== this.isPinned) {
+        this.isPinned = nextPinned;
+        this.updateStatusIndicators();
+        this.applyThemeStyles(state);
+        if (this.isPinned) {
+          this.clearHideTimer();
+          this.freezeProgressBar();
+        } else if (!this.isHovered) {
+          this.startAutoHideCountdown(VimRearviewMirror.UNPIN_GRACE_MS);
+        }
+        return;
+      }
+
       // 主題或智慧調色盤變更時即時更新外觀
       this.applyThemeStyles(state);
     }
@@ -187,15 +425,13 @@ export class VimRearviewMirror {
     notice: NonNullable<CursorState['rearviewNotice']>,
     state: CursorState
   ): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
-    }
+    this.clearHideTimer();
+    this.isHiding = false;
+    this.lastDirection = notice.direction;
+    this.lastScrollY = typeof notice.scrollY === 'number' ? notice.scrollY : null;
 
+    this.updateStatusIndicators();
     this.applyThemeStyles(state);
-
-    const dirArrow = notice.direction === 'up' ? '▲' : '▼';
-    this.titleLabel.textContent = `🪞 ${dirArrow} 剛才讀到`;
 
     if (notice.sectionTitle && notice.sectionTitle.trim().length > 0) {
       this.sectionBadge.textContent = `§ ${notice.sectionTitle.trim()}`;
@@ -204,9 +440,10 @@ export class VimRearviewMirror {
       this.sectionBadge.style.display = 'none';
     }
 
-    // 頂部滿版對齊，維持與視窗 1:1 水平位置
+    // 頂部滿版對齊，維持與視窗 1:1 水平位置；展開期間允許 Hover 與點擊操作
     this.container.style.top = '0';
     this.container.style.bottom = 'auto';
+    this.container.style.pointerEvents = 'auto';
     this.container.style.transform = 'translate3d(0, -16px, 0)';
 
     this.container.style.display = 'block';
@@ -230,10 +467,12 @@ export class VimRearviewMirror {
     this.container.style.transform = 'translate3d(0, 0, 0)';
     this.isShown = true;
 
-    // 常駐 2400ms 後優雅向上滑出淡出
-    this.hideTimer = window.setTimeout(() => {
-      this.hide();
-    }, 2400);
+    if (!state.isRearviewOpen) {
+      cursorStore.setState({ isRearviewOpen: true });
+    }
+
+    // 若未釘選且未滑鼠懸停，常駐 2400ms 後優雅向上滑出淡出
+    this.startAutoHideCountdown(VimRearviewMirror.AUTO_HIDE_MS);
   }
 
   /**
@@ -324,9 +563,17 @@ export class VimRearviewMirror {
   }
 
   private hide(): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
+    this.clearHideTimer();
+    this.isHiding = true;
+    this.isHovered = false;
+    this.isPinned = false;
+    // 收合動畫一開始就切回 none，避免擋到網頁頂部導覽列
+    this.container.style.pointerEvents = 'none';
+    this.freezeProgressBar();
+
+    const cur = cursorStore.getState();
+    if (cur.isRearviewOpen || cur.isRearviewPinned) {
+      cursorStore.setState({ isRearviewOpen: false, isRearviewPinned: false });
     }
 
     this.container.style.opacity = '0';
@@ -335,15 +582,19 @@ export class VimRearviewMirror {
     this.hideTimer = window.setTimeout(() => {
       this.container.style.display = 'none';
       this.isShown = false;
+      this.isHiding = false;
       this.hideTimer = null;
     }, 260);
   }
 
   public destroy(): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
-    }
+    this.clearHideTimer();
+    this.container.removeEventListener('pointerenter', this.onPointerEnter);
+    this.container.removeEventListener('pointerleave', this.onPointerLeave);
+    this.pinBtn.removeEventListener('click', this.onPinClick);
+    this.closeBtn.removeEventListener('click', this.onCloseClick);
+    this.canvasEl.removeEventListener('click', this.onJumpBackClick);
+    this.contentEl.removeEventListener('click', this.onJumpBackClick);
     if (this.unsubscribe) {
       this.unsubscribe();
       this.unsubscribe = null;
