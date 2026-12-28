@@ -6,12 +6,40 @@ import { NavDirection } from './types';
  * 翻頁回溯後照鏡 (Rearview Mirror HUD) 與 0ms 背景快照快取管理員
  */
 export class RearviewManager {
+  private static readonly SNAPSHOT_CROP_HEIGHT = 92;
+
   private cachedSnapshotUrl: string | null = null;
   private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSnapshotTime = 0;
 
+  private getMirrorElement(): HTMLElement | null {
+    const host = document.getElementById('muzen-cursor-host-root');
+    return (host?.shadowRoot?.querySelector('.muzen-rearview-mirror') as HTMLElement | null) ?? null;
+  }
+
+  /**
+   * 判斷即將裁切的快照垂直範圍是否會與目前顯示中的後照鏡重疊
+   * (僅於文章最頂端 scrollY = 0 無法再往上留白時可能發生)
+   */
+  private doesCropOverlapMirror(mirrorEl: HTMLElement): boolean {
+    if (!cursorStore.getState().isRearviewOpen) return false;
+    const mirrorRect = mirrorEl.getBoundingClientRect();
+    if (mirrorRect.height <= 0) return false;
+
+    const curRect = cursorStore.getState().rect;
+    if (!curRect) return true;
+
+    const targetH = RearviewManager.SNAPSHOT_CROP_HEIGHT;
+    const rawCropY = (curRect.y + curRect.height / 2) - targetH / 2;
+    const srcCropY = Math.max(0, Math.min(window.innerHeight - targetH, rawCropY));
+    const cropBottom = srcCropY + targetH;
+
+    return srcCropY < mirrorRect.bottom + 8 && cropBottom > mirrorRect.top - 8;
+  }
+
   /**
    * 預先在背景擷取當前視窗快照 (防抖 200ms)
+   * 若裁切區域真的重疊到後照鏡 (例如文章最頂端)，直接跳過本次重拍以避免拍到自己且零閃爍
    */
   public requestBackgroundSnapshot(): void {
     if (this.snapshotTimer) {
@@ -21,10 +49,12 @@ export class RearviewManager {
       this.snapshotTimer = null;
       const now = Date.now();
       if (now - this.lastSnapshotTime < 250) return;
+      const mirrorEl = this.getMirrorElement();
+      if (mirrorEl && this.doesCropOverlapMirror(mirrorEl)) return;
       try {
         if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
           chrome.runtime.sendMessage({ type: 'CAPTURE_TAB_SNAPSHOT' }, (resp) => {
-            if (resp && resp.success && resp.dataUrl) {
+            if (!chrome.runtime.lastError && resp && resp.success && resp.dataUrl) {
               this.cachedSnapshotUrl = resp.dataUrl;
               this.lastSnapshotTime = Date.now();
             }

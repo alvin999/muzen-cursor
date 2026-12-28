@@ -466,11 +466,6 @@ export class MotionEngine {
       return;
     }
 
-    // 0. 記錄原地出發點之文字上下文，觸發翻頁回溯後照鏡 HUD (長按連發時跳過以維持畫面俐落)
-    if (!isRepeat) {
-      this.host.triggerRearviewNotice(direction);
-    }
-
     const { node, offset } = currentTarget;
     const len = node.textContent?.length || 0;
     if (len === 0) return;
@@ -554,7 +549,7 @@ export class MotionEngine {
       finalTargetRect = nextRect;
     }
 
-    // 若已無後續行可跳轉（原地即為頂端或底端），保持在原位並觸發邊界提示，避免突兀瞬移回全文首尾
+    // 若已無後續行可跳轉（原地即為頂端或底端），保持在原位並觸發邊界提示，不觸發後照鏡以避免無移動重疊
     if (!foundTarget) {
       if (isDownward) {
         this.notifyBottomBoundaryIfNeeded(effRoot);
@@ -562,14 +557,23 @@ export class MotionEngine {
       return;
     }
 
+    // 確認真的有移動後，才記錄出發點並觸發翻頁回溯後照鏡 HUD (長按連發時跳過以維持畫面俐落)
+    if (!isRepeat) {
+      this.host.triggerRearviewNotice(direction);
+    }
+
     this.host.setCurrentTarget(foundTarget);
     this.host.updateActiveScope(foundTarget.node);
 
     // 4. 對齊游標實際位移與視窗捲動量，並加上黃金視野區間夾限 (Viewport Clamping)，徹底防止長按或跨大圖時游標超出畫面
-    const adv = cursorStore.getState().advanced;
-    const maxPad = Math.floor(viewHeight * 0.28);
+    const state = cursorStore.getState();
+    const adv = state.advanced;
+    const isRearviewEnabled = state.effects?.rearviewMirror !== false;
+    const maxPad = Math.floor(viewHeight * (isRearviewEnabled ? 0.35 : 0.28));
     const padBottom = Math.min(maxPad, adv?.viewportPaddingBottom ?? 160);
-    const padTop = Math.min(maxPad, adv?.viewportPaddingTop ?? 120);
+    // 後照鏡啟用時，預留頂部安全距離 (後照鏡高度 ~140px + 半張快照 46px + 12px 緩衝)，避免游標與快照被遮擋或拍到自己
+    const basePadTop = adv?.viewportPaddingTop ?? 120;
+    const padTop = Math.min(maxPad, isRearviewEnabled ? Math.max(basePadTop, 198) : basePadTop);
     const actualCursorDelta = finalTargetRect ? (finalTargetRect.top - baseRect.top) : scrollAmount;
 
     let effectiveDelta = isDownward
