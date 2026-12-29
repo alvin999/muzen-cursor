@@ -27,6 +27,8 @@ export class VimRearviewMirror {
 
   private unsubscribe: (() => void) | null = null;
   private hideTimer: number | null = null;
+  private countdownEndAt = 0;
+  private pausedRemainingMs = 0;
   private lastTimestamp = 0;
   private lastDirection: 'up' | 'down' = 'down';
   private lastScrollY: number | null = null;
@@ -342,9 +344,12 @@ export class VimRearviewMirror {
   private startAutoHideCountdown(durationMs: number): void {
     this.clearHideTimer();
     if (this.isPinned || this.isHovered || !this.isShown || this.isHiding) {
+      this.countdownEndAt = 0;
       this.freezeProgressBar();
       return;
     }
+
+    this.countdownEndAt = Date.now() + durationMs;
 
     this.progressBarEl.style.transition = 'none';
     this.progressBarEl.style.transform = 'scaleX(1)';
@@ -359,8 +364,12 @@ export class VimRearviewMirror {
 
   private handlePointerEnter(): void {
     if (!this.isShown || this.isHiding) return;
+    if (this.countdownEndAt > 0) {
+      this.pausedRemainingMs = Math.max(0, this.countdownEndAt - Date.now());
+    }
     this.isHovered = true;
     this.clearHideTimer();
+    this.countdownEndAt = 0;
     this.freezeProgressBar();
     this.updateStatusIndicators();
     this.applyThemeStyles(cursorStore.getState());
@@ -372,7 +381,10 @@ export class VimRearviewMirror {
     this.updateStatusIndicators();
     this.applyThemeStyles(cursorStore.getState());
     if (this.isShown && !this.isHiding && !this.isPinned) {
-      this.startAutoHideCountdown(VimRearviewMirror.HOVER_LEAVE_GRACE_MS);
+      // 保留原本尚未跑完的剩餘時間（至少給予 HOVER_LEAVE_GRACE_MS 緩衝），避免首次展開的假性 pointerenter/leave 把 5 秒砍成 0.7 秒
+      const resumeMs = Math.max(VimRearviewMirror.HOVER_LEAVE_GRACE_MS, this.pausedRemainingMs);
+      this.pausedRemainingMs = 0;
+      this.startAutoHideCountdown(resumeMs);
     }
   }
 
@@ -409,8 +421,11 @@ export class VimRearviewMirror {
         this.applyThemeStyles(state);
         if (this.isPinned) {
           this.clearHideTimer();
+          this.countdownEndAt = 0;
+          this.pausedRemainingMs = 0;
           this.freezeProgressBar();
         } else if (!this.isHovered) {
+          this.pausedRemainingMs = 0;
           this.startAutoHideCountdown(VimRearviewMirror.UNPIN_GRACE_MS);
         }
         return;
@@ -437,6 +452,8 @@ export class VimRearviewMirror {
 
     this.clearHideTimer();
     this.isHiding = false;
+    this.countdownEndAt = 0;
+    this.pausedRemainingMs = 0;
     this.lastDirection = notice.direction;
     this.lastScrollY = typeof notice.scrollY === 'number' ? notice.scrollY : null;
 
@@ -480,7 +497,7 @@ export class VimRearviewMirror {
       cursorStore.setState({ isRearviewOpen: true });
     }
 
-    // 若未釘選且未滑鼠懸停，常駐 2400ms 後優雅向上滑出淡出
+    // 若未釘選且未滑鼠懸停，常駐 5000ms 後優雅向上滑出淡出
     this.startAutoHideCountdown(VimRearviewMirror.AUTO_HIDE_MS);
   }
 
@@ -576,6 +593,8 @@ export class VimRearviewMirror {
     this.isHiding = true;
     this.isHovered = false;
     this.isPinned = false;
+    this.countdownEndAt = 0;
+    this.pausedRemainingMs = 0;
     // 收合動畫一開始就切回 none，避免擋到網頁頂部導覽列
     this.container.style.pointerEvents = 'none';
     this.freezeProgressBar();
