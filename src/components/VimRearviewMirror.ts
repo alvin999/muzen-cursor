@@ -10,6 +10,7 @@ export class VimRearviewMirror {
   private static readonly AUTO_HIDE_MS = 5000;
   private static readonly HOVER_LEAVE_GRACE_MS = 700;
   private static readonly UNPIN_GRACE_MS = 1000;
+  private static readonly MIN_INTENTIONAL_HOVER_MS = 150;
 
   private container: HTMLElement;
   private headerEl: HTMLElement;
@@ -29,6 +30,7 @@ export class VimRearviewMirror {
   private hideTimer: number | null = null;
   private countdownEndAt = 0;
   private pausedRemainingMs = 0;
+  private hoveredAt = 0;
   private lastTimestamp = 0;
   private lastDirection: 'up' | 'down' = 'down';
   private lastScrollY: number | null = null;
@@ -367,6 +369,7 @@ export class VimRearviewMirror {
     if (this.countdownEndAt > 0) {
       this.pausedRemainingMs = Math.max(0, this.countdownEndAt - Date.now());
     }
+    this.hoveredAt = Date.now();
     this.isHovered = true;
     this.clearHideTimer();
     this.countdownEndAt = 0;
@@ -377,12 +380,16 @@ export class VimRearviewMirror {
 
   private handlePointerLeave(): void {
     if (!this.isHovered) return;
+    const hoverDurationMs = this.hoveredAt > 0 ? (Date.now() - this.hoveredAt) : 0;
+    this.hoveredAt = 0;
     this.isHovered = false;
     this.updateStatusIndicators();
     this.applyThemeStyles(cursorStore.getState());
     if (this.isShown && !this.isHiding && !this.isPinned) {
-      // 保留原本尚未跑完的剩餘時間（至少給予 HOVER_LEAVE_GRACE_MS 緩衝），避免首次展開的假性 pointerenter/leave 把 5 秒砍成 0.7 秒
-      const resumeMs = Math.max(VimRearviewMirror.HOVER_LEAVE_GRACE_MS, this.pausedRemainingMs);
+      // 懸停過短 (< 150ms) 視為假性 pointerenter/leave 或誤掃，保留剩餘倒數；真的有停留觀看則維持乾脆的 700ms 收合
+      const resumeMs = hoverDurationMs < VimRearviewMirror.MIN_INTENTIONAL_HOVER_MS
+        ? Math.max(VimRearviewMirror.HOVER_LEAVE_GRACE_MS, this.pausedRemainingMs)
+        : VimRearviewMirror.HOVER_LEAVE_GRACE_MS;
       this.pausedRemainingMs = 0;
       this.startAutoHideCountdown(resumeMs);
     }
@@ -454,6 +461,7 @@ export class VimRearviewMirror {
     this.isHiding = false;
     this.countdownEndAt = 0;
     this.pausedRemainingMs = 0;
+    this.hoveredAt = 0;
     this.lastDirection = notice.direction;
     this.lastScrollY = typeof notice.scrollY === 'number' ? notice.scrollY : null;
 
@@ -595,6 +603,7 @@ export class VimRearviewMirror {
     this.isPinned = false;
     this.countdownEndAt = 0;
     this.pausedRemainingMs = 0;
+    this.hoveredAt = 0;
     // 收合動畫一開始就切回 none，避免擋到網頁頂部導覽列
     this.container.style.pointerEvents = 'none';
     this.freezeProgressBar();
