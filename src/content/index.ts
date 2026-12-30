@@ -232,6 +232,8 @@ function main(): void {
             smoothScroll: result.muzen_effects.smoothScroll ?? true,
             breathe: result.muzen_effects.breathe ?? false,
             blink: result.muzen_effects.blink ?? true,
+            charge: result.muzen_effects.charge ?? true,
+            rearviewMirror: result.muzen_effects.rearviewMirror ?? true,
             trailStyle,
             trail: trailStyle === 'trail',
             smear: trailStyle === 'smear'

@@ -373,6 +373,9 @@ function applyConfigSnapshot(snapshot: ConfigSnapshot, toastMessage?: string): v
   const trailStyleSel = document.getElementById('sandbox-trail-style') as HTMLSelectElement | null;
   if (trailStyleSel) trailStyleSel.value = style;
 
+  const rearviewMirrorChk = document.getElementById('opt-rearview-mirror') as HTMLInputElement | null;
+  if (rearviewMirrorChk) rearviewMirrorChk.checked = nextEffects.rearviewMirror !== false;
+
   populateForm(currentConfig);
 
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
@@ -1013,18 +1016,23 @@ function loadConfig(): void {
       const trailStyleSel = document.getElementById('sandbox-trail-style') as HTMLSelectElement | null;
       if (res.muzen_effects && typeof res.muzen_effects === 'object') {
         const style = resolveTrailStyle(res.muzen_effects);
-        cursorStore.setState({
-          effects: {
-            ...cursorStore.getState().effects,
-            ...res.muzen_effects,
-            trailStyle: style,
-            smear: style === 'smear',
-            trail: style === 'trail'
-          }
-        });
+        const mergedEffects = {
+          ...cursorStore.getState().effects,
+          ...res.muzen_effects,
+          trailStyle: style,
+          smear: style === 'smear',
+          trail: style === 'trail'
+        };
+        cursorStore.setState({ effects: mergedEffects });
         if (trailStyleSel) trailStyleSel.value = style;
-      } else if (trailStyleSel) {
-        trailStyleSel.value = resolveTrailStyle(cursorStore.getState().effects);
+        const rearviewMirrorChk = document.getElementById('opt-rearview-mirror') as HTMLInputElement | null;
+        if (rearviewMirrorChk) rearviewMirrorChk.checked = mergedEffects.rearviewMirror !== false;
+      } else {
+        if (trailStyleSel) {
+          trailStyleSel.value = resolveTrailStyle(cursorStore.getState().effects);
+        }
+        const rearviewMirrorChk = document.getElementById('opt-rearview-mirror') as HTMLInputElement | null;
+        if (rearviewMirrorChk) rearviewMirrorChk.checked = cursorStore.getState().effects.rearviewMirror !== false;
       }
 
       // 載入底部狀態列顯示偏好
@@ -1080,6 +1088,26 @@ function loadConfig(): void {
         const excludedInput = document.getElementById('excluded-sites-input') as HTMLTextAreaElement | null;
         if (excludedInput && Array.isArray(parsed)) {
           excludedInput.value = parsed.join('\n');
+        }
+      } catch {}
+    }
+
+    const localEffects = localStorage.getItem('muzen_effects');
+    if (localEffects) {
+      try {
+        const parsedEffects = JSON.parse(localEffects);
+        if (parsedEffects && typeof parsedEffects === 'object') {
+          const style = resolveTrailStyle(parsedEffects);
+          const mergedEffects = {
+            ...cursorStore.getState().effects,
+            ...parsedEffects,
+            trailStyle: style,
+            smear: style === 'smear',
+            trail: style === 'trail'
+          };
+          cursorStore.setState({ effects: mergedEffects });
+          const rearviewMirrorChk = document.getElementById('opt-rearview-mirror') as HTMLInputElement | null;
+          if (rearviewMirrorChk) rearviewMirrorChk.checked = mergedEffects.rearviewMirror !== false;
         }
       } catch {}
     }
@@ -1182,6 +1210,15 @@ function initEvents(): void {
         const shapeSel = document.getElementById('sandbox-shape') as HTMLSelectElement | null;
         if (shapeSel) shapeSel.value = sandboxShape;
         syncCursorStore();
+      }
+      if (changes.muzen_effects && changes.muzen_effects.newValue) {
+        const nextEffects = {
+          ...cursorStore.getState().effects,
+          ...changes.muzen_effects.newValue
+        };
+        cursorStore.setState({ effects: nextEffects });
+        const rearviewMirrorChk = document.getElementById('opt-rearview-mirror') as HTMLInputElement | null;
+        if (rearviewMirrorChk) rearviewMirrorChk.checked = nextEffects.rearviewMirror !== false;
       }
       if (changes.muzen_advanced && changes.muzen_advanced.newValue) {
         currentConfig = { ...DEFAULT_ADVANCED_CONFIG, ...changes.muzen_advanced.newValue };
@@ -1598,6 +1635,22 @@ function initEvents(): void {
     cursorStore.setState({ showAdvancedStatusBar: showAdv });
     if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
       chrome.storage.sync.set({ muzen_show_advanced_status_bar: showAdv });
+    }
+    showToast();
+  });
+
+  // 12f. 捲動回顧（後照鏡）開關切換（共用 effects.rearviewMirror / muzen_effects）
+  document.getElementById('opt-rearview-mirror')?.addEventListener('change', (e) => {
+    const enabled = (e.target as HTMLInputElement).checked;
+    const nextEffects = {
+      ...cursorStore.getState().effects,
+      rearviewMirror: enabled
+    };
+    cursorStore.setState({ effects: nextEffects });
+    if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
+      chrome.storage.sync.set({ muzen_effects: nextEffects });
+    } else {
+      localStorage.setItem('muzen_effects', JSON.stringify(nextEffects));
     }
     showToast();
   });
