@@ -11,6 +11,9 @@ export class VimRearviewMirror {
   private static readonly HOVER_LEAVE_GRACE_MS = 700;
   private static readonly UNPIN_GRACE_MS = 1000;
   private static readonly MIN_INTENTIONAL_HOVER_MS = 150;
+  private static readonly DEFAULT_HEIGHT = 92;
+  private static readonly MIN_HEIGHT = 60;
+  private static readonly MAX_HEIGHT_RATIO = 0.7;
 
   private container: HTMLElement;
   private headerEl: HTMLElement;
@@ -24,6 +27,8 @@ export class VimRearviewMirror {
   private contentEl: HTMLElement;
   private canvasEl: HTMLCanvasElement;
   private canvasCtx: CanvasRenderingContext2D | null;
+  private resizeHandleEl: HTMLElement;
+  private resizeHandleBarEl: HTMLElement;
   private progressBarEl: HTMLElement;
 
   private unsubscribe: (() => void) | null = null;
@@ -38,13 +43,26 @@ export class VimRearviewMirror {
   private isHiding = false;
   private isHovered = false;
   private isPinned = false;
+  private currentHeight = VimRearviewMirror.DEFAULT_HEIGHT;
+  private isResizing = false;
+  private resizeStartY = 0;
+  private resizeStartHeight = 0;
+  private resizePointerId: number | null = null;
   private currentImageObj: HTMLImageElement | null = null;
+  private isCurrentImageLoaded = false;
+  private currentCursorRect: CursorRect | null = null;
+  private currentDpr = 1;
+  private isShowingCanvas = false;
 
   private readonly onPointerEnter: () => void;
   private readonly onPointerLeave: () => void;
   private readonly onPinClick: (e: MouseEvent) => void;
   private readonly onCloseClick: (e: MouseEvent) => void;
   private readonly onJumpBackClick: (e: MouseEvent) => void;
+  private readonly onResizePointerDown: (e: PointerEvent) => void;
+  private readonly onResizePointerMove: (e: PointerEvent) => void;
+  private readonly onResizePointerUp: (e: PointerEvent) => void;
+  private readonly onResizeDoubleClick: (e: MouseEvent) => void;
 
   constructor() {
     this.container = document.createElement('div');
@@ -106,9 +124,19 @@ export class VimRearviewMirror {
     this.progressBarEl = document.createElement('div');
     this.progressBarEl.className = 'muzen-rearview-progress';
 
+    // 釘選模式底部高度拖曳調整手把（不記憶高度，每次皆從預設高度開始）
+    this.resizeHandleEl = document.createElement('div');
+    this.resizeHandleEl.className = 'muzen-rearview-resize-handle';
+    this.resizeHandleEl.title = '拖曳調整後照鏡高度（雙擊還原）';
+
+    this.resizeHandleBarEl = document.createElement('div');
+    this.resizeHandleBarEl.className = 'muzen-rearview-resize-bar';
+    this.resizeHandleEl.appendChild(this.resizeHandleBarEl);
+
     this.container.appendChild(this.headerEl);
     this.container.appendChild(this.canvasEl);
     this.container.appendChild(this.contentEl);
+    this.container.appendChild(this.resizeHandleEl);
     this.container.appendChild(this.progressBarEl);
 
     // 綁定滑鼠 Hover 與按鈕互動
@@ -142,6 +170,17 @@ export class VimRearviewMirror {
       window.scrollTo({ top: targetY, behavior: 'smooth' });
     };
 
+    this.onResizePointerDown = (e: PointerEvent) => this.handleResizePointerDown(e);
+    this.onResizePointerMove = (e: PointerEvent) => this.handleResizePointerMove(e);
+    this.onResizePointerUp = (e: PointerEvent) => this.handleResizePointerUp(e);
+    this.onResizeDoubleClick = (e: MouseEvent) => {
+      if (!this.isShowingCanvas) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.currentHeight = VimRearviewMirror.DEFAULT_HEIGHT;
+      this.redrawCurrentSnapshot();
+    };
+
     this.canvasEl.title = '點擊跳回剛才讀到的位置';
     this.contentEl.title = '點擊跳回剛才讀到的位置';
 
@@ -151,6 +190,11 @@ export class VimRearviewMirror {
     this.closeBtn.addEventListener('click', this.onCloseClick);
     this.canvasEl.addEventListener('click', this.onJumpBackClick);
     this.contentEl.addEventListener('click', this.onJumpBackClick);
+    this.resizeHandleEl.addEventListener('pointerdown', this.onResizePointerDown);
+    this.resizeHandleEl.addEventListener('pointermove', this.onResizePointerMove);
+    this.resizeHandleEl.addEventListener('pointerup', this.onResizePointerUp);
+    this.resizeHandleEl.addEventListener('pointercancel', this.onResizePointerUp);
+    this.resizeHandleEl.addEventListener('dblclick', this.onResizeDoubleClick);
 
     this.applyStyles();
     this.bindStore();
@@ -263,6 +307,26 @@ export class VimRearviewMirror {
     this.contentEl.style.overflow = 'hidden';
     this.contentEl.style.cursor = 'pointer';
 
+    // 底部拖曳調整高度手把（僅在釘選且顯示截圖時出現）
+    this.resizeHandleEl.style.position = 'absolute';
+    this.resizeHandleEl.style.left = '0';
+    this.resizeHandleEl.style.right = '0';
+    this.resizeHandleEl.style.bottom = '0';
+    this.resizeHandleEl.style.height = '10px';
+    this.resizeHandleEl.style.display = 'none';
+    this.resizeHandleEl.style.alignItems = 'center';
+    this.resizeHandleEl.style.justifyContent = 'center';
+    this.resizeHandleEl.style.cursor = 'ns-resize';
+    this.resizeHandleEl.style.touchAction = 'none';
+    this.resizeHandleEl.style.userSelect = 'none';
+    this.resizeHandleEl.style.zIndex = '2';
+
+    this.resizeHandleBarEl.style.width = '36px';
+    this.resizeHandleBarEl.style.height = '3px';
+    this.resizeHandleBarEl.style.borderRadius = '2px';
+    this.resizeHandleBarEl.style.pointerEvents = 'none';
+    this.resizeHandleBarEl.style.transition = 'opacity 0.15s ease, width 0.15s ease';
+
     // 底部 2px 自動關閉倒數進度條
     this.progressBarEl.style.position = 'absolute';
     this.progressBarEl.style.left = '0';
@@ -312,6 +376,86 @@ export class VimRearviewMirror {
     this.closeBtn.style.border = `1px solid ${isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)'}`;
     this.closeBtn.style.background = isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)';
     this.closeBtn.style.color = isLight ? 'rgba(40, 40, 40, 0.85)' : 'rgba(235, 219, 178, 0.88)';
+
+    this.resizeHandleBarEl.style.background = `rgba(${r}, ${g}, ${b}, ${isLight ? 0.55 : 0.65})`;
+  }
+
+  private updateResizeHandleVisibility(): void {
+    const visible = this.isShowingCanvas && !this.isHiding;
+    this.resizeHandleEl.style.display = visible ? 'flex' : 'none';
+    this.resizeHandleBarEl.style.width = this.isResizing ? '52px' : '36px';
+    this.resizeHandleBarEl.style.opacity = this.isResizing ? '1' : (this.isPinned ? '0.85' : '0.5');
+  }
+
+  private getMaxHeight(): number {
+    return Math.max(
+      VimRearviewMirror.MIN_HEIGHT,
+      Math.floor(window.innerHeight * VimRearviewMirror.MAX_HEIGHT_RATIO)
+    );
+  }
+
+  private clampHeight(height: number): number {
+    const maxByImage = this.isCurrentImageLoaded && this.currentImageObj
+      ? Math.floor(this.currentImageObj.naturalHeight / this.currentDpr)
+      : this.getMaxHeight();
+    const maxH = Math.max(VimRearviewMirror.MIN_HEIGHT, Math.min(this.getMaxHeight(), maxByImage));
+    return Math.max(VimRearviewMirror.MIN_HEIGHT, Math.min(maxH, Math.round(height)));
+  }
+
+  private handleResizePointerDown(e: PointerEvent): void {
+    if (!this.isShowingCanvas || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!this.isPinned) {
+      cursorStore.setState({ isRearviewPinned: true });
+    }
+    this.isResizing = true;
+    this.resizePointerId = e.pointerId;
+    this.resizeStartY = e.clientY;
+    this.resizeStartHeight = this.currentHeight;
+    try {
+      this.resizeHandleEl.setPointerCapture(e.pointerId);
+    } catch {
+      // 忽略部分環境不支援 pointer capture 的例外
+    }
+    this.updateResizeHandleVisibility();
+  }
+
+  private handleResizePointerMove(e: PointerEvent): void {
+    if (!this.isResizing || e.pointerId !== this.resizePointerId) return;
+    e.preventDefault();
+    const deltaY = e.clientY - this.resizeStartY;
+    const nextHeight = this.clampHeight(this.resizeStartHeight + deltaY);
+    if (nextHeight !== this.currentHeight) {
+      this.currentHeight = nextHeight;
+      this.redrawCurrentSnapshot();
+    }
+  }
+
+  private handleResizePointerUp(e: PointerEvent): void {
+    if (!this.isResizing) return;
+    if (this.resizePointerId !== null && e.pointerId !== this.resizePointerId) return;
+    if (this.resizePointerId !== null) {
+      try {
+        this.resizeHandleEl.releasePointerCapture(this.resizePointerId);
+      } catch {
+        // 忽略已釋放的情況
+      }
+    }
+    this.isResizing = false;
+    this.resizePointerId = null;
+    this.updateResizeHandleVisibility();
+  }
+
+  private redrawCurrentSnapshot(): void {
+    if (!this.isCurrentImageLoaded || !this.currentImageObj || !this.currentCursorRect) return;
+    this.drawSnapshotToCanvas(
+      this.currentImageObj,
+      this.currentCursorRect,
+      this.currentDpr,
+      cursorStore.getState(),
+      this.currentHeight
+    );
   }
 
   private updateStatusIndicators(): void {
@@ -320,7 +464,7 @@ export class VimRearviewMirror {
     this.titleLabel.textContent = `${icon} ${dirArrow} 剛才讀到`;
 
     if (this.isPinned) {
-      this.statusHintEl.textContent = '已釘選';
+      this.statusHintEl.textContent = this.isShowingCanvas ? '已釘選（拖曳下緣調整高度）' : '已釘選';
       this.pinBtn.textContent = '📌 解除 (p)';
     } else if (this.isHovered) {
       this.statusHintEl.textContent = '已暫停';
@@ -329,6 +473,7 @@ export class VimRearviewMirror {
       this.statusHintEl.textContent = '';
       this.pinBtn.textContent = '📌 p';
     }
+    this.updateResizeHandleVisibility();
   }
 
   private clearHideTimer(): void {
@@ -447,7 +592,7 @@ export class VimRearviewMirror {
     notice: NonNullable<CursorState['rearviewNotice']>,
     state: CursorState
   ): void {
-    const cropH = 92;
+    const cropH = VimRearviewMirror.DEFAULT_HEIGHT;
     const dirtyTop = notice.snapshotDirtyTop || 0;
     const cropY = notice.cursorRect
       ? Math.max(0, Math.min(window.innerHeight - cropH, (notice.cursorRect.y + notice.cursorRect.height / 2) - cropH / 2))
@@ -459,11 +604,17 @@ export class VimRearviewMirror {
 
     this.clearHideTimer();
     this.isHiding = false;
+    this.isResizing = false;
+    this.resizePointerId = null;
+    this.currentHeight = VimRearviewMirror.DEFAULT_HEIGHT;
     this.countdownEndAt = 0;
     this.pausedRemainingMs = 0;
     this.hoveredAt = 0;
     this.lastDirection = notice.direction;
     this.lastScrollY = typeof notice.scrollY === 'number' ? notice.scrollY : null;
+
+    const hasSnapshot = Boolean(notice.snapshotUrl && notice.cursorRect && this.canvasCtx);
+    this.isShowingCanvas = hasSnapshot;
 
     this.updateStatusIndicators();
     this.applyThemeStyles(state);
@@ -484,12 +635,15 @@ export class VimRearviewMirror {
     this.container.style.display = 'block';
     this.container.style.opacity = '0';
 
-    if (notice.snapshotUrl && notice.cursorRect && this.canvasCtx) {
+    if (hasSnapshot && notice.snapshotUrl && notice.cursorRect) {
       this.contentEl.style.display = 'none';
       this.canvasEl.style.display = 'block';
       this.renderSnapshot(notice.snapshotUrl, notice.cursorRect, notice.devicePixelRatio || 1, state);
     } else {
       // 僅在完全沒有可用快照時退回文字摘要
+      this.currentImageObj = null;
+      this.isCurrentImageLoaded = false;
+      this.currentCursorRect = null;
       this.canvasEl.style.display = 'none';
       this.contentEl.style.display = '-webkit-box';
       this.contentEl.textContent = notice.text;
@@ -520,80 +674,98 @@ export class VimRearviewMirror {
   ): void {
     const img = new Image();
     this.currentImageObj = img;
+    this.isCurrentImageLoaded = false;
+    this.currentCursorRect = cursorRect;
+    this.currentDpr = dpr;
     img.onload = () => {
       if (this.currentImageObj !== img || !this.canvasCtx) return;
-
-      const canvas = this.canvasEl;
-      const ctx = this.canvasCtx;
-
-      // 預覽視窗尺寸 (CSS 像素，與視窗等寬)
-      const targetW = this.container.clientWidth || window.innerWidth;
-      const targetH = 92;
-
-      // Canvas 真實物理像素
-      canvas.width = targetW * dpr;
-      canvas.height = targetH * dpr;
-      canvas.style.width = `${targetW}px`;
-      canvas.style.height = `${targetH}px`;
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      // 來源截圖像素座標 (img 物理像素 = 視窗 CSS 像素 * dpr)
-      const cursorX = cursorRect.x;
-      const cursorY = cursorRect.y;
-      const cursorW = cursorRect.width;
-      const cursorH = cursorRect.height;
-
-      // 水平方向不裁切 (srcCropX = 0)，確保與網頁維持 1:1 相對位置；僅垂直以游標為中心截取
-      const srcCropX = 0;
-      let srcCropY = (cursorY + cursorH / 2) - targetH / 2;
-      srcCropY = Math.max(0, Math.min(window.innerHeight - targetH, srcCropY));
-
-      // 轉換成圖片物理像素
-      const sx = srcCropX * dpr;
-      const sy = srcCropY * dpr;
-      const sw = Math.min(img.naturalWidth, targetW * dpr);
-      const sh = Math.min(img.naturalHeight - sy, targetH * dpr);
-      const drawW = sw / dpr;
-      const drawH = sh / dpr;
-
-      // 繪製截圖局部
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, drawW, drawH);
-
-      // 在裁切畫面上繪製「剛才游標所在的位置與高亮外框」
-      const markX = cursorX - srcCropX;
-      const markY = cursorY - srcCropY;
-
-      // 取得當前主題色與明暗狀態
-      const { palette, isLight } = this.resolveTheme(state);
-      const cursorColor = palette.normal.hex;
-
-      // 1. 繪製半透明文字高亮底色
-      ctx.fillStyle = cursorColor;
-      ctx.globalAlpha = 0.28;
-      ctx.fillRect(markX - 2, markY - 1, cursorW + 4, cursorH + 2);
-
-      // 2. 繪製精緻的游標邊框
-      ctx.globalAlpha = 0.95;
-      ctx.strokeStyle = cursorColor;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(markX - 2, markY - 1, cursorW + 4, cursorH + 2);
-
-      // 3. 在兩側加上柔和暗角 (Vignette) 依明暗主題自動適配
-      const vignetteRgb = isLight ? '250, 248, 245' : '20, 20, 20';
-      const grad = ctx.createLinearGradient(0, 0, targetW, 0);
-      grad.addColorStop(0, `rgba(${vignetteRgb}, 0.35)`);
-      grad.addColorStop(0.06, `rgba(${vignetteRgb}, 0)`);
-      grad.addColorStop(0.94, `rgba(${vignetteRgb}, 0)`);
-      grad.addColorStop(1, `rgba(${vignetteRgb}, 0.35)`);
-      ctx.fillStyle = grad;
-      ctx.globalAlpha = 1.0;
-      ctx.fillRect(0, 0, targetW, targetH);
-
-      ctx.restore();
+      this.isCurrentImageLoaded = true;
+      this.currentHeight = this.clampHeight(this.currentHeight);
+      this.drawSnapshotToCanvas(img, cursorRect, dpr, state, this.currentHeight);
     };
     img.src = snapshotUrl;
+  }
+
+  private drawSnapshotToCanvas(
+    img: HTMLImageElement,
+    cursorRect: CursorRect,
+    dpr: number,
+    state: CursorState,
+    requestedHeight: number
+  ): void {
+    if (!this.canvasCtx) return;
+
+    const canvas = this.canvasEl;
+    const ctx = this.canvasCtx;
+
+    // 預覽視窗尺寸 (CSS 像素，與視窗等寬)
+    const targetW = this.container.clientWidth || window.innerWidth;
+    const imgHeightCss = img.naturalHeight / dpr;
+    const targetH = Math.max(1, Math.min(requestedHeight, Math.floor(imgHeightCss)));
+
+    // Canvas 真實物理像素
+    canvas.width = targetW * dpr;
+    canvas.height = targetH * dpr;
+    canvas.style.width = `${targetW}px`;
+    canvas.style.height = `${targetH}px`;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // 來源截圖像素座標 (img 物理像素 = 視窗 CSS 像素 * dpr)
+    const cursorX = cursorRect.x;
+    const cursorY = cursorRect.y;
+    const cursorW = cursorRect.width;
+    const cursorH = cursorRect.height;
+
+    // 水平方向不裁切 (srcCropX = 0)，確保與網頁維持 1:1 相對位置；僅垂直以游標為中心截取
+    const srcCropX = 0;
+    const maxCropY = Math.max(0, Math.min(window.innerHeight, imgHeightCss) - targetH);
+    let srcCropY = (cursorY + cursorH / 2) - targetH / 2;
+    srcCropY = Math.max(0, Math.min(maxCropY, srcCropY));
+
+    // 轉換成圖片物理像素
+    const sx = srcCropX * dpr;
+    const sy = srcCropY * dpr;
+    const sw = Math.min(img.naturalWidth, targetW * dpr);
+    const sh = Math.min(img.naturalHeight - sy, targetH * dpr);
+    const drawW = sw / dpr;
+    const drawH = sh / dpr;
+
+    // 繪製截圖局部
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, drawW, drawH);
+
+    // 在裁切畫面上繪製「剛才游標所在的位置與高亮外框」
+    const markX = cursorX - srcCropX;
+    const markY = cursorY - srcCropY;
+
+    // 取得當前主題色與明暗狀態
+    const { palette, isLight } = this.resolveTheme(state);
+    const cursorColor = palette.normal.hex;
+
+    // 1. 繪製半透明文字高亮底色
+    ctx.fillStyle = cursorColor;
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(markX - 2, markY - 1, cursorW + 4, cursorH + 2);
+
+    // 2. 繪製精緻的游標邊框
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = cursorColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(markX - 2, markY - 1, cursorW + 4, cursorH + 2);
+
+    // 3. 在兩側加上柔和暗角 (Vignette) 依明暗主題自動適配
+    const vignetteRgb = isLight ? '250, 248, 245' : '20, 20, 20';
+    const grad = ctx.createLinearGradient(0, 0, targetW, 0);
+    grad.addColorStop(0, `rgba(${vignetteRgb}, 0.35)`);
+    grad.addColorStop(0.06, `rgba(${vignetteRgb}, 0)`);
+    grad.addColorStop(0.94, `rgba(${vignetteRgb}, 0)`);
+    grad.addColorStop(1, `rgba(${vignetteRgb}, 0.35)`);
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = 1.0;
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    ctx.restore();
   }
 
   private hide(): void {
@@ -601,6 +773,11 @@ export class VimRearviewMirror {
     this.isHiding = true;
     this.isHovered = false;
     this.isPinned = false;
+    this.isResizing = false;
+    this.resizePointerId = null;
+    this.isShowingCanvas = false;
+    this.currentHeight = VimRearviewMirror.DEFAULT_HEIGHT;
+    this.updateResizeHandleVisibility();
     this.countdownEndAt = 0;
     this.pausedRemainingMs = 0;
     this.hoveredAt = 0;
@@ -632,6 +809,11 @@ export class VimRearviewMirror {
     this.closeBtn.removeEventListener('click', this.onCloseClick);
     this.canvasEl.removeEventListener('click', this.onJumpBackClick);
     this.contentEl.removeEventListener('click', this.onJumpBackClick);
+    this.resizeHandleEl.removeEventListener('pointerdown', this.onResizePointerDown);
+    this.resizeHandleEl.removeEventListener('pointermove', this.onResizePointerMove);
+    this.resizeHandleEl.removeEventListener('pointerup', this.onResizePointerUp);
+    this.resizeHandleEl.removeEventListener('pointercancel', this.onResizePointerUp);
+    this.resizeHandleEl.removeEventListener('dblclick', this.onResizeDoubleClick);
     if (this.unsubscribe) {
       this.unsubscribe();
       this.unsubscribe = null;
