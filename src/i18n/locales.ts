@@ -544,6 +544,16 @@ export interface Translations {
   aiActionLoadAndTunePresetBtn: string;
   aiActionDeletePresetBtn: string;
   aiActionDoneBtn: string;
+  rearviewTitle: string;
+  rearviewStatusPinnedResize: string;
+  rearviewStatusPinned: string;
+  rearviewStatusPaused: string;
+  rearviewPinTitle: string;
+  rearviewPinBtn: string;
+  rearviewUnpinBtn: string;
+  rearviewCloseTitle: string;
+  rearviewResizeTitle: string;
+  rearviewJumpBackTitle: string;
 }
 
 export const LOCALES: Record<Locale, Translations> = {
@@ -1074,7 +1084,17 @@ export const LOCALES: Record<Locale, Translations> = {
     aiActionLoadPresetBtn: '📂 載入風格檔：{name}',
     aiActionLoadAndTunePresetBtn: '📂 載入「{name}」並套用微調',
     aiActionDeletePresetBtn: '🗑️ 刪除風格檔：{name}',
-    aiActionDoneBtn: '✓ 已完成'
+    aiActionDoneBtn: '✓ 已完成',
+    rearviewTitle: '剛才讀到',
+    rearviewStatusPinnedResize: '已釘選（拖曳下緣調整高度）',
+    rearviewStatusPinned: '已釘選',
+    rearviewStatusPaused: '已暫停',
+    rearviewPinTitle: '釘選 / 解除釘選 (p)',
+    rearviewPinBtn: '📌 釘選 (p)',
+    rearviewUnpinBtn: '📌 解除 (p)',
+    rearviewCloseTitle: '關閉 (Esc)',
+    rearviewResizeTitle: '拖曳調整後照鏡高度（雙擊還原）',
+    rearviewJumpBackTitle: '點擊跳回剛才讀到的位置'
   },
   'en': {
     appName: 'Muzen Cursor',
@@ -1603,7 +1623,17 @@ export const LOCALES: Record<Locale, Translations> = {
     aiActionLoadPresetBtn: '📂 Load Preset: {name}',
     aiActionLoadAndTunePresetBtn: '📂 Load "{name}" + Tweaks',
     aiActionDeletePresetBtn: '🗑️ Delete Preset: {name}',
-    aiActionDoneBtn: '✓ Done'
+    aiActionDoneBtn: '✓ Done',
+    rearviewTitle: 'Where you left off',
+    rearviewStatusPinnedResize: 'Pinned (drag bottom edge to resize)',
+    rearviewStatusPinned: 'Pinned',
+    rearviewStatusPaused: 'Paused',
+    rearviewPinTitle: 'Pin / Unpin (p)',
+    rearviewPinBtn: '📌 Pin (p)',
+    rearviewUnpinBtn: '📌 Unpin (p)',
+    rearviewCloseTitle: 'Close (Esc)',
+    rearviewResizeTitle: 'Drag to resize height (double-click to reset)',
+    rearviewJumpBackTitle: 'Click to jump back to previous position'
   },
   'ja': {
     appName: 'Muzen Cursor',
@@ -2132,7 +2162,17 @@ export const LOCALES: Record<Locale, Translations> = {
     aiActionLoadPresetBtn: '📂 プリセット読込：{name}',
     aiActionLoadAndTunePresetBtn: '📂 「{name}」読込＋微調整',
     aiActionDeletePresetBtn: '🗑️ プリセット削除：{name}',
-    aiActionDoneBtn: '✓ 完了'
+    aiActionDoneBtn: '✓ 完了',
+    rearviewTitle: '直前の位置',
+    rearviewStatusPinnedResize: '固定中（下端をドラッグして高さ調整）',
+    rearviewStatusPinned: '固定中',
+    rearviewStatusPaused: '一時停止',
+    rearviewPinTitle: '固定 / 解除 (p)',
+    rearviewPinBtn: '📌 固定 (p)',
+    rearviewUnpinBtn: '📌 解除 (p)',
+    rearviewCloseTitle: '閉じる (Esc)',
+    rearviewResizeTitle: 'ドラッグで高さ調整（ダブルクリックでリセット）',
+    rearviewJumpBackTitle: 'クリックして直前の位置へ戻る'
   }
 };
 

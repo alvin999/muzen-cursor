@@ -1,5 +1,6 @@
 import { cursorStore, CursorState, CursorRect, REARVIEW_DEFAULT_HEIGHT } from '../core/cursorStore';
 import { THEME_PALETTES } from './VimCursorOverlay';
+import { LOCALES } from '../i18n/locales';
 
 /**
  * 翻頁回溯後照鏡 HUD (Rearview Mirror HUD)
@@ -74,9 +75,12 @@ export class VimRearviewMirror {
     this.titleGroupEl = document.createElement('div');
     this.titleGroupEl.className = 'muzen-rearview-title-group';
 
+    const initialState = cursorStore.getState();
+    const initialDict = this.getDict(initialState);
+
     this.titleLabel = document.createElement('span');
     this.titleLabel.className = 'muzen-rearview-title';
-    this.titleLabel.textContent = '🪞 剛才讀到';
+    this.titleLabel.textContent = `🪞 ${initialDict.rearviewTitle}`;
 
     this.sectionBadge = document.createElement('span');
     this.sectionBadge.className = 'muzen-rearview-section';
@@ -95,13 +99,13 @@ export class VimRearviewMirror {
     this.pinBtn = document.createElement('button');
     this.pinBtn.type = 'button';
     this.pinBtn.className = 'muzen-rearview-btn';
-    this.pinBtn.title = '釘選 / 解除釘選 (p)';
+    this.pinBtn.title = initialDict.rearviewPinTitle;
     this.pinBtn.textContent = '📌 p';
 
     this.closeBtn = document.createElement('button');
     this.closeBtn.type = 'button';
     this.closeBtn.className = 'muzen-rearview-btn';
-    this.closeBtn.title = '關閉 (Esc)';
+    this.closeBtn.title = initialDict.rearviewCloseTitle;
     this.closeBtn.textContent = '✕';
 
     this.actionsEl.appendChild(this.statusHintEl);
@@ -127,7 +131,7 @@ export class VimRearviewMirror {
     // 釘選模式底部高度拖曳調整手把（不記憶高度，每次皆從預設高度開始）
     this.resizeHandleEl = document.createElement('div');
     this.resizeHandleEl.className = 'muzen-rearview-resize-handle';
-    this.resizeHandleEl.title = '拖曳調整後照鏡高度（雙擊還原）';
+    this.resizeHandleEl.title = initialDict.rearviewResizeTitle;
 
     this.resizeHandleBarEl = document.createElement('div');
     this.resizeHandleBarEl.className = 'muzen-rearview-resize-bar';
@@ -181,8 +185,8 @@ export class VimRearviewMirror {
       this.redrawCurrentSnapshot();
     };
 
-    this.canvasEl.title = '點擊跳回剛才讀到的位置';
-    this.contentEl.title = '點擊跳回剛才讀到的位置';
+    this.canvasEl.title = initialDict.rearviewJumpBackTitle;
+    this.contentEl.title = initialDict.rearviewJumpBackTitle;
 
     this.container.addEventListener('pointerenter', this.onPointerEnter);
     this.container.addEventListener('pointerleave', this.onPointerLeave);
@@ -458,17 +462,33 @@ export class VimRearviewMirror {
     );
   }
 
-  private updateStatusIndicators(): void {
+  private getDict(state: CursorState) {
+    return LOCALES[state.locale || 'zh-TW'] || LOCALES['zh-TW'];
+  }
+
+  private updateStaticLocaleStrings(state: CursorState): void {
+    const dict = this.getDict(state);
+    this.pinBtn.title = dict.rearviewPinTitle;
+    this.closeBtn.title = dict.rearviewCloseTitle;
+    this.resizeHandleEl.title = dict.rearviewResizeTitle;
+    this.canvasEl.title = dict.rearviewJumpBackTitle;
+    this.contentEl.title = dict.rearviewJumpBackTitle;
+  }
+
+  private updateStatusIndicators(state: CursorState): void {
+    const dict = this.getDict(state);
     const dirArrow = this.lastDirection === 'up' ? '▲' : '▼';
     const icon = this.isPinned ? '📌' : '🪞';
-    this.titleLabel.textContent = `${icon} ${dirArrow} 剛才讀到`;
+    this.titleLabel.textContent = `${icon} ${dirArrow} ${dict.rearviewTitle}`;
 
     if (this.isPinned) {
-      this.statusHintEl.textContent = this.isShowingCanvas ? '已釘選（拖曳下緣調整高度）' : '已釘選';
-      this.pinBtn.textContent = '📌 解除 (p)';
+      this.statusHintEl.textContent = this.isShowingCanvas
+        ? dict.rearviewStatusPinnedResize
+        : dict.rearviewStatusPinned;
+      this.pinBtn.textContent = dict.rearviewUnpinBtn;
     } else if (this.isHovered) {
-      this.statusHintEl.textContent = '已暫停';
-      this.pinBtn.textContent = '📌 釘選 (p)';
+      this.statusHintEl.textContent = dict.rearviewStatusPaused;
+      this.pinBtn.textContent = dict.rearviewPinBtn;
     } else {
       this.statusHintEl.textContent = '';
       this.pinBtn.textContent = '📌 p';
@@ -519,7 +539,7 @@ export class VimRearviewMirror {
     this.clearHideTimer();
     this.countdownEndAt = 0;
     this.freezeProgressBar();
-    this.updateStatusIndicators();
+    this.updateStatusIndicators(cursorStore.getState());
     this.applyThemeStyles(cursorStore.getState());
   }
 
@@ -528,7 +548,7 @@ export class VimRearviewMirror {
     const hoverDurationMs = this.hoveredAt > 0 ? (Date.now() - this.hoveredAt) : 0;
     this.hoveredAt = 0;
     this.isHovered = false;
-    this.updateStatusIndicators();
+    this.updateStatusIndicators(cursorStore.getState());
     this.applyThemeStyles(cursorStore.getState());
     if (this.isShown && !this.isHiding && !this.isPinned) {
       // 懸停過短 (< 150ms) 視為假性 pointerenter/leave 或誤掃，保留剩餘倒數；真的有停留觀看則維持乾脆的 700ms 收合
@@ -565,11 +585,12 @@ export class VimRearviewMirror {
     }
 
     if (this.isShown && !this.isHiding) {
+      this.updateStaticLocaleStrings(state);
       // 同步鍵盤 (p) 或按鈕觸發的釘選狀態變更
       const nextPinned = Boolean(state.isRearviewPinned);
       if (nextPinned !== this.isPinned) {
         this.isPinned = nextPinned;
-        this.updateStatusIndicators();
+        this.updateStatusIndicators(state);
         this.applyThemeStyles(state);
         if (this.isPinned) {
           this.clearHideTimer();
@@ -583,7 +604,8 @@ export class VimRearviewMirror {
         return;
       }
 
-      // 主題或智慧調色盤變更時即時更新外觀
+      // 語系、主題或智慧調色盤變更時即時更新外觀與文案
+      this.updateStatusIndicators(state);
       this.applyThemeStyles(state);
     }
   }
@@ -616,7 +638,8 @@ export class VimRearviewMirror {
     const hasSnapshot = Boolean(notice.snapshotUrl && notice.cursorRect && this.canvasCtx);
     this.isShowingCanvas = hasSnapshot;
 
-    this.updateStatusIndicators();
+    this.updateStaticLocaleStrings(state);
+    this.updateStatusIndicators(state);
     this.applyThemeStyles(state);
 
     if (notice.sectionTitle && notice.sectionTitle.trim().length > 0) {
