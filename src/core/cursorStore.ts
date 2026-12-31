@@ -442,6 +442,9 @@ export interface CursorState {
   } | null; // 翻頁回溯後照鏡之剛才出發段落畫面快照與方向
 }
 
+/** 翻頁回溯後照鏡預設裁切/顯示高度 (px)，供防重疊估算與 UI 繪製共用 */
+export const REARVIEW_DEFAULT_HEIGHT = 92;
+
 type Listener = (state: CursorState) => void;
 
 class CursorStore {

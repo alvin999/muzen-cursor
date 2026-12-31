@@ -1,4 +1,4 @@
-import { cursorStore } from '../cursorStore';
+import { cursorStore, REARVIEW_DEFAULT_HEIGHT } from '../cursorStore';
 import { TextTarget } from '../wordNavigator';
 import { isSmoothScrolling } from '../../utils/smoothScroller';
 import { NavDirection } from './types';
@@ -7,8 +7,6 @@ import { NavDirection } from './types';
  * 翻頁回溯後照鏡 (Rearview Mirror HUD) 與 0ms 背景快照快取管理員
  */
 export class RearviewManager {
-  private static readonly SNAPSHOT_CROP_HEIGHT = 92;
-
   private cachedSnapshotUrl: string | null = null;
   private cachedDirtyTop = 0;
   private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
@@ -31,7 +29,7 @@ export class RearviewManager {
     const curRect = cursorStore.getState().rect;
     if (!curRect) return true;
 
-    const targetH = RearviewManager.SNAPSHOT_CROP_HEIGHT;
+    const targetH = REARVIEW_DEFAULT_HEIGHT;
     const rawCropY = (curRect.y + curRect.height / 2) - targetH / 2;
     const srcCropY = Math.max(0, Math.min(window.innerHeight - targetH, rawCropY));
     const cropBottom = srcCropY + targetH;

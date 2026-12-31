@@ -1,4 +1,4 @@
-import { cursorStore, CursorState, CursorRect } from '../core/cursorStore';
+import { cursorStore, CursorState, CursorRect, REARVIEW_DEFAULT_HEIGHT } from '../core/cursorStore';
 import { THEME_PALETTES } from './VimCursorOverlay';
 
 /**
@@ -11,7 +11,7 @@ export class VimRearviewMirror {
   private static readonly HOVER_LEAVE_GRACE_MS = 700;
   private static readonly UNPIN_GRACE_MS = 1000;
   private static readonly MIN_INTENTIONAL_HOVER_MS = 150;
-  private static readonly DEFAULT_HEIGHT = 92;
+  private static readonly DEFAULT_HEIGHT = REARVIEW_DEFAULT_HEIGHT;
   private static readonly MIN_HEIGHT = 60;
   private static readonly MAX_HEIGHT_RATIO = 0.7;
 
